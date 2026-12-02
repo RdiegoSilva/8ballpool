@@ -1413,10 +1413,10 @@ static float digitInk(int n, float gu, float gv)
 {
     if (n < 10) return dgCover(n, gu, gv, 0.15f);
     {
-        const float sc = 0.64f, gap = 0.37f;           /* dois digitos: cada um a 64%, lado a lado */
+        const float sc = 0.72f, gap = 0.40f;           /* dois digitos: cada um a 72%, lado a lado */
         float u1 = (gu + gap) / sc, u2 = (gu - gap) / sc, v = gv / sc, a, b;
-        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.19f) : 0.0f;
-        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.19f) : 0.0f;
+        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.17f) : 0.0f;
+        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.17f) : 0.0f;
         return a > b ? a : b;
     }
 }
@@ -1443,12 +1443,12 @@ static void drawDigit(int d, float u0, float v0, float k, float th)
 
 static void drawNumber(int n, float cx, float cy, float r)
 {
-    float u = r * 0.50f;                               /* 1 unidade do glifo = metade do raio da bola (a mesma proporcao da textura) */
+    float u = r * (r < 8.0f ? 0.78f : 0.60f);          /* bolinhas do painel: marca quase do tamanho da bola, para o numero dar para ler */
     disc(cx, cy, u, COL(250,250,245));
     if (n < 10) drawDigit(n, cx, cy, u, 0.15f);
     else {
-        drawDigit(n / 10, cx - 0.37f * u, cy, u * 0.64f, 0.19f);
-        drawDigit(n % 10, cx + 0.37f * u, cy, u * 0.64f, 0.19f);
+        drawDigit(n / 10, cx - 0.40f * u, cy, u * 0.72f, 0.17f);
+        drawDigit(n % 10, cx + 0.40f * u, cy, u * 0.72f, 0.17f);
     }
 }
 
@@ -1512,7 +1512,7 @@ static void drawBallVec(int i, float x, float y, float r)
 
     if (skinNum[i]) drawNumber(i, x, y, r);
 
-    discN(x - r*0.38f, y - r*0.40f, r*0.2f, COL(255,255,255), 6);       /* brilho */
+    if (!(skinNum[i] && r < 8.0f)) discN(x - r*0.38f, y - r*0.40f, r*0.2f, COL(255,255,255), 6);       /* brilho (nas bolinhas numeradas fica de fora para nao cobrir o numero) */
 }
 
 /* ---------- bolas 3D com textura (giram ao rolar) ---------- */
@@ -1581,9 +1581,9 @@ static void renderSkin(int id, int ox, int oy)
                     float gu[4] = { x, -z, -x, z };
                     float gv = -y;
                     for (k = 0; k < 4; k++)
-                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? 0.25f : 0.016f)) {
+                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? 0.36f : 0.016f)) {
                             cr = cg = cb = 248;
-                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / 0.50f, gv / 0.50f); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
+                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / 0.60f, gv / 0.60f); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
                             break;
                         }
                 }
@@ -6091,14 +6091,14 @@ static void drawPlayerPanel(int pl)
         if ((gmode == GM_MINI || gmode == GM_DUEL) && (id < 8 ? id : id - 8) > (gmode == GM_DUEL ? 2 : 3)) continue;
         discN(bx, by, 6.8f, COL(10,13,22), 12);
         ring(bx, by, 6.8f, COL(44,52,70));
-        if (b[id].in) drawBallAt(id, bx, by, 5.4f);
+        if (b[id].in) drawBallAt(id, bx, by, 5.9f);
         else discN(bx, by, 1.8f, CA(90, 100, 124, 0x50), 8);
     }
     if (gmode != GM_BR && gmode != GM_PARIMPAR && countGroup(grp[pl]) == 0) {   /* so falta a bola 8 */
         float bx = bx0 + 7 * sp, by = y1 + 34.0f;
         discN(bx, by, 6.8f, COL(10,13,22), 12);
         ring(bx, by, 6.8f, act ? COL(255,215,60) : COL(44,52,70));
-        drawBallAt(8, bx, by, 5.4f);
+        drawBallAt(8, bx, by, 5.9f);
     }
 }
 

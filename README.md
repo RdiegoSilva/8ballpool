@@ -482,3 +482,4 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 ### Números e textos mais legíveis
 - **Números das bolas** agora são desenhados com traços suaves (bordas lisas e mais grossas) em vez dos pixels 3x5 de antes: valem para as bolas com textura (`digitInk()`) e para as bolas vetoriais do HUD (`drawNumber()`). Os dígitos ficam em `DGL` no `main.c`.
 - **Textos**: o contorno escuro das letras ficou quase opaco (em `textRaw()`), então o texto se destaca em qualquer fundo.
+- **Marca do número maior**: nas bolas da mesa o círculo branco passou de 0,50 para 0,60 do raio da bola e os dígitos cresceram junto; as bolinhas do painel (HUD) ficaram um pouco maiores, com o círculo branco quase do tamanho da bola e sem o brilho por cima do número.
