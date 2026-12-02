@@ -452,6 +452,7 @@ Combo **POLICIAL** (personagem + taco **Cassetete** + mesa **Delegacia**: fita d
 
 - **ALGEMAS**: prende **qualquer bola do adversário** por 1 jogada (até o fim da próxima tacada dele). A bola presa **não se mexe de jeito nenhum**: nenhum poder a move, não cai na caçapa e quem bate nela rebate como em uma parede. **QUADRADO** troca a bola que será presa (começa pela mais perto de uma caçapa). O BOT não usa a bola presa como alvo.
 - **SIRENE**: na próxima jogada o adversário joga **sem linha guia** (o BOT erra mais a mira).
+  - **Cegueira na hora de tirar bola** (Sinuca Brasileira e Par ou Ímpar): se o jogador cegado pela sirene tiver que **tirar uma das próprias bolas** (porque o outro fez falta ou suicídio), ele **só pode tirar a de menor número** (a escolha com as setas some e aparece "SIRENE! SO PODE TIRAR A MENOR BOLA"). Vale **para os dois lados**: se o adversário te cegar, a regra é a mesma com você, e o BOT cegado também tira a menor. Na Brasileira, onde as bolas não têm número, vale a de menor posição na lista (`takeInit()` e `takeBlind` no `main.c`).
 
 ## Vampiro: barra de sangue (SEDE DE SANGUE)
 Quando você joga com o **taco VAMPIRO** (com HABILIDADES ligadas), aparece uma **barra de sangue com 3 gomos** embaixo do seu painel (a barra é do taco, não do personagem; o BOT com o personagem Vampiro também usa):

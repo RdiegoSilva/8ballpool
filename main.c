@@ -71,6 +71,7 @@ static int winner, botTimer, botPlanned;
 static int gmode = GM_8BALL, tableSel = 27;       /* modo de jogo e mesa escolhidos */
 static int colSel[2] = { 1, 2 };                 /* cores das bolas no modo brasileiro */
 static char pnames[2][12] = { "JOGADOR 1", "JOGADOR 2" };
+static int takeBlind;                            /* SIRENE: quem tira a bola esta cego e so pode tirar a de menor numero */
 static int takeList[16], takeN, takeSel;         /* bolas que podem ser tiradas apos uma falta (brasileira) */
 static int timeSel, turnT, turnCur = -1, turnReset = 1;   /* tempo por jogada (versus): 0 = sem tempo */
 static const int TIME_SEC[5] = { 0, 15, 20, 25, 30 };
@@ -3000,6 +3001,10 @@ static void takeInit(void)
     takeN = 0; takeSel = 0;
     for (i = 1; i < 16; i++)                         /* so as bolas de quem vai tirar (cur) */
         if (b[i].in && ballGroup(i) == grp[cur]) takeList[takeN++] = i;
+    takeBlind = 0;
+    if (sirenT[cur] && takeN > 1) {                  /* SIRENE (POLICIAL): cegado so tira a propria bola de MENOR numero (vale para os dois lados) */
+        takeN = 1; takeBlind = 1;                    /* a lista vem em ordem crescente: a 1a e a menor */
+    }
 }
 
 static void takeMove(int dx, int dy)
@@ -6170,8 +6175,8 @@ static void drawHUD(void)
         x += tipKey(x, 421, "SETAS", "MOVER", COL(255,230,60), COL(235,235,240)) + 14;
         tipKey(x, 421, "X", "CONFIRMAR", COL(255,230,60), COL(235,235,240));
     } else if (state == S_TAKE && !isBot()) {
-        x += tipKey(x, 421, "SETAS", "ESCOLHER BOLA", COL(255,230,60), COL(235,235,240)) + 14;
-        tipKey(x, 421, "X", "TIRAR DA MESA", COL(255,230,60), COL(235,235,240));
+        if (!takeBlind) x += tipKey(x, 421, "SETAS", "ESCOLHER BOLA", COL(255,230,60), COL(235,235,240)) + 14;
+        tipKey(x, 421, "X", takeBlind ? "TIRAR A MENOR (SIRENE)" : "TIRAR DA MESA", COL(255,230,60), COL(235,235,240));
     } else if (state == S_TAKE) {
         text(x, 425, 0.4f, COL(170,176,190), "BOT ESCOLHENDO UMA BOLA...");
     } else if (state == S_AIM || state == S_PLACE) {
@@ -9878,6 +9883,8 @@ static void drawScene(void)
     }
     camOn = 0;                                                      /* HUD e menus: planos, sem perspectiva */
     drawHUD();
+    if (state == S_TAKE && takeBlind)                               /* SIRENE: avisa a regra da bola cega */
+        textC(74, 0.34f, ((menuT / 8) & 1) ? COL(255,110,120) : COL(130,175,255), "SIRENE! SO PODE TIRAR A MENOR BOLA");
     if (state == S_REPLAY) drawReplayTag();
     if (state == S_CUES) {
         gsKit_queue_exec(g);          /* descarrega a cena para a GS antes do catalogo (evita estourar o buffer do quadro) */
