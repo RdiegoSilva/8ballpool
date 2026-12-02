@@ -6352,15 +6352,19 @@ static PRgb PRGB(float r, float g, float b) { return PRGBA(r, g, b, 0x80); }
 static PRgb rmix(PRgb a, PRgb b, float t) { return PRGBA(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a); }
 static PRgb rdk(PRgb a, float f) { return PRGBA(a.r * f, a.g * f, a.b * f, a.a); }
 static PRgb ral(PRgb a, int al) { a.a = al; return a; }
+static int cOln;                                                 /* 1 = passada de CONTORNO: so as formas grandes, em cor escura (silhueta do personagem) */
+static int charOln;                                              /* menus ligam: desenha o contorno escuro em volta do personagem (visual de jogo) */
 static u64 RCOL(PRgb c)
 {
+    if (cOln) return c.a >= 0x60 ? CA(10, 8, 18, 0x80) : CA(0, 0, 0, 0);
     int r = c.r < 0 ? 0 : (c.r > 255 ? 255 : (int)c.r), g = c.g < 0 ? 0 : (c.g > 255 ? 255 : (int)c.g), b = c.b < 0 ? 0 : (c.b > 255 ? 255 : (int)c.b);
     return CA(r, g, b, c.a);
 }
 
 /* contexto do personagem sendo desenhado: origem (centro da cabeca), escala, humor, relogio */
 static float cX0, cY0, cX, cY, cS, cHX, cHY, cBr, cSh, cYMax;
-#define CUT_V 22.0f                                              /* busto (avatar): ate onde o corpo aparece abaixo da cabeca */
+static float bustYMax = 25.0f;                                   /* busto: ate que altura (unidades do personagem) o corpo e desenhado; a carta do menu usa mais, para mostrar os bracos */
+#define CUT_V (cFull ? 22.0f : cYMax - 3.0f)                      /* busto (avatar): ate onde o corpo aparece abaixo da cabeca (22 com o corte padrao de 25; no corpo inteiro continua 22) */
 static int cMood, cT, cFull, cBlink;
 #define LX(v) (cX + (v) * cS)
 #define LY(v) (cY + (v) * cS)
@@ -6372,8 +6376,9 @@ static void lE(float x, float y, float rx, float ry, PRgb c)
     int i, n = (rx * cS > 7.0f || ry * cS > 7.0f) ? 14 : 8;
     const float *t = circ(n);
     u64 col = RCOL(c);
+    if (cOln && (c.a < 0x60 || (rx < ry ? ry : rx) * cS < 4.0f)) return;      /* contorno: so formas grandes */
 #if GFX_ROUND
-    if (rx * cS > 2.5f || ry * cS > 2.5f) {      /* esfera: luz vindo de cima-esquerda, centro claro e borda escura */
+    if (!cOln && (rx * cS > 2.5f || ry * cS > 2.5f)) {      /* esfera: luz vindo de cima-esquerda, centro claro e borda escura */
         u64 cc = RCOL(rdk(c, 1.10f)), cv[17];
         for (i = 0; i <= n; i++) cv[i] = RCOL(rdk(c, 0.94f + 0.12f * (-0.55f * t[2*i] - 0.85f * t[2*i+1])));
         for (i = 0; i < n; i++)
@@ -6385,12 +6390,12 @@ static void lE(float x, float y, float rx, float ry, PRgb c)
         tri(LX(x), LY(y), LX(x + t[2*i] * rx), LY(y + t[2*i+1] * ry), LX(x + t[2*i+2] * rx), LY(y + t[2*i+3] * ry), col);
 }
 static void lD(float x, float y, float r, PRgb c) { lE(x, y, r, r, c); }
-static void lB(float x1, float y1, float x2, float y2, float w, PRgb c) { beam(LX(x1), LY(y1), LX(x2), LY(y2), LZ(w), RCOL(c)); }
-static void lR(float x1, float y1, float x2, float y2, PRgb c) { rect(LX(x1), LY(y1), LX(x2), LY(y2), RCOL(c)); }
+static void lB(float x1, float y1, float x2, float y2, float w, PRgb c) { if (cOln && (c.a < 0x60 || LZ(w) < 3.2f)) return; beam(LX(x1), LY(y1), LX(x2), LY(y2), LZ(w), RCOL(c)); }
+static void lR(float x1, float y1, float x2, float y2, PRgb c) { if (cOln) return; rect(LX(x1), LY(y1), LX(x2), LY(y2), RCOL(c)); }
 static void lQ(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, PRgb c)
-{ quad(LX(x1), LY(y1), LX(x2), LY(y2), LX(x3), LY(y3), LX(x4), LY(y4), RCOL(c)); }
+{ if (cOln) return; quad(LX(x1), LY(y1), LX(x2), LY(y2), LX(x3), LY(y3), LX(x4), LY(y4), RCOL(c)); }
 static void lT(float x1, float y1, float x2, float y2, float x3, float y3, PRgb c)
-{ tri(LX(x1), LY(y1), LX(x2), LY(y2), LX(x3), LY(y3), RCOL(c)); }
+{ if (cOln) return; tri(LX(x1), LY(y1), LX(x2), LY(y2), LX(x3), LY(y3), RCOL(c)); }
 /* poligono (convexo ou em estrela) a partir do centro; mir = 1 desenha tambem o espelho (x -> -x) */
 static void lP(const float *p, int n, PRgb c, int mir)
 {
@@ -6400,13 +6405,19 @@ static void lP(const float *p, int n, PRgb c, int mir)
     float y0 = 1e9f, y1 = -1e9f;
     for (i = 0; i < n; i++) { mx += p[2*i]; my += p[2*i+1]; if (p[2*i+1] < y0) y0 = p[2*i+1]; if (p[2*i+1] > y1) y1 = p[2*i+1]; }
     mx /= n; my /= n;
+    if (cOln) {                                                  /* contorno: poligono liso, so se for grande */
+        float xr = 0.0f;
+        if (c.a < 0x60) return;
+        if ((y1 - y0) * cS < 5.0f) { for (i = 0; i < n; i++) if (fabsf(p[2*i]) > xr) xr = fabsf(p[2*i]); if (xr * cS < 5.0f) return; }
+    }
     for (m = 0; m <= mir; m++) {
         float sg = m ? -1.0f : 1.0f;
         for (i = 0; i < n; i++) {
             int j = (i + 1) % n;
             float yi = p[2*i+1] > cYMax ? cYMax : p[2*i+1], yj = p[2*j+1] > cYMax ? cYMax : p[2*j+1];      /* busto: barbas e mantos cortam em cYMax */
 #if GFX_ROUND
-            {   /* volume: claro em cima, escuro embaixo, centro um pouco mais claro */
+            if (cOln) tri(LX(sg * mx), LY(my > cYMax ? cYMax : my), LX(sg * p[2*i]), LY(yi), LX(sg * p[2*j]), LY(yj), col);
+            else {   /* volume: claro em cima, escuro embaixo, centro um pouco mais claro */
                 float hh = (y1 - y0) > 0.01f ? (y1 - y0) : 1.0f;
                 u64 cm = RCOL(rdk(c, 1.06f));
                 u64 ci = RCOL(rdk(c, 1.08f - 0.24f * (p[2*i+1] - y0) / hh));
@@ -6511,14 +6522,22 @@ static void bodyR(PRgb top, PRgb topD, PRgb pants, PRgb shoe, PRgb skin, float b
         }
     }
     lR(-4.2f, 8.0f, 4.2f, shy + 1.0f, rdk(skin, 0.86f));                          /* pescoco */
-    if (!cFull) {                                                                 /* busto: ombros inclinados, sem bracos */
-        float p[] = { -9.0f, shy - 2.0f, -15.0f * bb, shy - 0.5f, -19.5f * bb, shy + 4.0f, -20.0f * bb, hy + 2.0f, 20.0f * bb, hy + 2.0f, 19.5f * bb, shy + 4.0f, 15.0f * bb, shy - 0.5f, 9.0f, shy - 2.0f };
-        float q[] = { 4.0f, shy - 1.5f, 15.0f * bb, shy - 0.5f, 19.5f * bb, shy + 4.0f, 20.0f * bb, hy + 2.0f, 5.0f, hy + 2.0f };
+    if (!cFull) {                                                                 /* busto: ombros arredondados e bracos (mangas) caindo dos lados */
+        float bb = bulk * (cYMax > 25.5f ? 1.0f : 0.86f);                            /* quadros pequenos/quadrados (painel, VS) mantem os ombros mais estreitos de antes */
+        float p[] = { -9.0f, shy - 2.0f, -15.0f * bb, shy - 0.8f, -20.5f * bb, shy + 2.6f, -23.0f * bb, shy + 8.0f, -23.5f * bb, hy + 2.0f,
+                      23.5f * bb, hy + 2.0f, 23.0f * bb, shy + 8.0f, 20.5f * bb, shy + 2.6f, 15.0f * bb, shy - 0.8f, 9.0f, shy - 2.0f };
+        float q[] = { 4.0f, shy - 1.5f, 15.0f * bb, shy - 0.8f, 20.5f * bb, shy + 2.6f, 23.0f * bb, shy + 8.0f, 23.5f * bb, hy + 2.0f, 5.0f, hy + 2.0f };
 #if GFX_ROUND
-        {   float o[16]; int i; for (i = 0; i < 8; i++) { o[2*i] = p[2*i] * 1.06f; o[2*i+1] = p[2*i+1] - 1.0f; }
-            lP(o, 8, ral(rdk(top, 0.3f), 0x70), 0); }
+        {   float o[20]; int i; for (i = 0; i < 10; i++) { o[2*i] = p[2*i] * 1.05f; o[2*i+1] = p[2*i+1] - 1.0f; }
+            lP(o, 10, ral(rdk(top, 0.3f), 0x70), 0); }
 #endif
-        lP(p, 8, top, 0); lP(q, 5, ral(topD, 0x60), 0);
+        lP(p, 10, top, 0); lP(q, 6, ral(topD, 0x60), 0);
+        for (k = -1; k <= 1; k += 2) {                                            /* manga: faixa do braco mais escura + costura entre braco e peito */
+            float a[] = { k * 15.8f * bb, shy + 0.6f, k * 20.5f * bb, shy + 2.6f, k * 23.0f * bb, shy + 8.0f, k * 23.5f * bb, hy + 2.0f, k * 16.6f * bb, hy + 2.0f };
+            lP(a, 5, ral(rdk(top, 0.78f), 0x70), 0);
+            lB(k * 15.8f * bb, shy + 1.0f, k * 16.6f * bb, hy + 2.0f, 0.55f, ral(rdk(top, 0.5f), 0x78));
+            lE(k * 18.2f * bb, shy + 1.2f, 2.8f, 1.1f, ral(rmix(top, PRGB(255, 255, 255), 0.35f), 0x40));      /* luz no ombro */
+        }
         return;
     }
     {
@@ -6548,7 +6567,7 @@ static void bodyR(PRgb top, PRgb topD, PRgb pants, PRgb shoe, PRgb skin, float b
 static void personBegin(int full, float cx, float cy, float s, int mood, int t)
 {
     float br = sinf(t * 0.05f) * 0.55f;
-    cFull = full; cMood = mood; cT = t; cYMax = full ? 1000.0f : 25.0f;
+    cFull = full; cMood = mood; cT = t; cYMax = full ? 1000.0f : bustYMax;
     cS = s * (full ? 1.0f : 2.1f);
     cX0 = cx; cY0 = full ? cy - 14.0f : cy;
     cBr = br;
@@ -6572,7 +6591,21 @@ static void faceR(PRgb sk, PRgb iris, PRgb brow, PRgb lip, float jaw)
     mouthR(6.8f, 2.7f, lip);
 }
 
+static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, int full);
 static void drawChar(int id, float cx, float cy, float s, int mood, int t, int full)
+{
+    static const float DX[4] = { 1.0f, -1.0f, 1.0f, -1.0f }, DY[4] = { 1.0f, 1.0f, -1.0f, -1.0f };
+    if (charOln) {                                                /* contorno escuro: so as formas grandes, deslocadas nas 4 diagonais antes do personagem */
+        float th = 0.7f + s * 0.7f;
+        int k;
+        cOln = 1;
+        for (k = 0; k < 4; k++) drawCharRaw(id, cx + DX[k] * th, cy + DY[k] * th, s, mood, t, full);
+        cOln = 0;
+    }
+    drawCharRaw(id, cx, cy, s, mood, t, full);
+}
+
+static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, int full)
 {
     int k, q;
     PRgb K = PRGB(18, 18, 22), WH = PRGB(236, 234, 228), GOLD = PRGB(206, 168, 66), LEA = PRGB(78, 52, 34);
@@ -6858,7 +6891,7 @@ static void drawChar(int id, float cx, float cy, float s, int mood, int t, int f
     case 14: {  /* GRINCH */
         PRgb fur = PRGB(106, 152, 74), furD = PRGB(66, 104, 46), furL = PRGB(152, 192, 108), red = PRGB(176, 34, 40);
         bodyR(fur, furD, rdk(fur, 0.9f), furD, fur, 0.9f, 0);
-        lE(0.0f, cFull ? 40.0f : 28.0f, 9.0f, cFull ? 13.0f : 9.0f, ral(furL, 0x80));
+        if (cFull) lE(0.0f, 40.0f, 9.0f, 13.0f, ral(furL, 0x80));            /* barriga (no busto ela ficava solta embaixo do queixo) */
         if (full) { lR(-12.0f, 52.0f, 12.0f, 56.0f, red); for (k = -1; k <= 1; k += 2) for (q = 0; q < 4; q++) lT(k * 18.0f - 1.2f, 40.0f + q * 4.0f, k * 18.0f + 1.2f, 40.0f + q * 4.0f, k * 22.0f, 41.5f + q * 4.0f, rdk(fur, 0.85f)); }
         setHead(1);
         for (k = -1; k <= 1; k += 2) lT(k * 8.6f, -3.0f, k * 16.5f, -9.0f, k * 9.6f, 3.4f, fur);
@@ -7505,7 +7538,7 @@ static void vsPortrait(int pl, float cx, float ty, float S, int mood, int t, int
         rect(x1, ya, x2, yb, pl ? COL(150 - k * 9, 56 - k * 3, 62 - k * 3) : COL(46 - k * 3, 96 - k * 5, 170 - k * 9));
     }
     discN(cx, y1 + 56.0f, 52.0f, CA(255, 255, 255, 0x12), 20);
-    drawChar(id, cx, y1 + S * 0.46f + bob, S / 96.0f, mood, t, 0);   /* busto: cabeca e ombros dentro do quadro */
+    charOln = 1; drawChar(id, cx, y1 + S * 0.46f + bob, S / 96.0f, mood, t, 0); charOln = 0;   /* busto: cabeca e ombros dentro do quadro (com contorno) */
     if (dim) rect(x1, y1, x2, y2, CA(0, 0, 24, 0x58));                   /* quem perdeu fica mais escuro */
     frameR(x1, y1, x2, y2, 1.0f, CA(0, 0, 0, 0x60));
 }
@@ -7976,8 +8009,12 @@ static void csTile(int slot, float x, float y)
     rect(x + 3, y + h * 0.55f, x + w - 3, y + h - 3, CA(rr, rg, rb, 0x1c));                  /* degrade de baixo na cor da raridade */
     rect(x + 4, y + 1, x + w - 4, y + 3, CA(255, 255, 255, 0x22));                           /* brilho no topo */
     if (slot < NCHARS) {
-        discN(x + w * 0.5f, y + 20.0f, 17.0f, CA(rr, rg, rb, 0x20), 14);                     /* aura atras do rosto */
-        drawChar(csOrd[slot], x + w * 0.5f, y + 24.0f, 0.5f, isCur ? 1 : 0, menuT, 0);
+        gradV(x + 2.0f, y + 2.0f, x + w - 2.0f, y + h * 0.62f, CA(rr / 2 + 10, rg / 2 + 10, rb / 2 + 16, 0x3c), CA(rr / 2, rg / 2, rb / 2, 0x00));   /* luz de estudio vinda de cima */
+        discN(x + w * 0.5f, y + 20.0f, 24.0f, CA(rr, rg, rb, 0x14), 16);                     /* aura em 2 camadas atras do rosto */
+        discN(x + w * 0.5f, y + 20.0f, 16.0f, CA(rr, rg, rb, 0x22), 16);
+        bustYMax = 29.0f; charOln = 1;                                                      /* carta: mostra mais do corpo (ombros e bracos) e ganha contorno escuro */
+        drawChar(csOrd[slot], x + w * 0.5f, y + 20.5f, 0.44f, isCur ? 1 : 0, menuT, 0);
+        bustYMax = 25.0f; charOln = 0;
         rect(x + 6.0f, y + h - 6.0f, x + w - 6.0f, y + h - 4.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
     } else if (slot == CS_RND) {
         text(x + w * 0.5f - tw(0.9f, "?") * 0.5f, y + 6.0f, 0.9f, COL(255,230,120), "?");
@@ -8017,7 +8054,7 @@ static void csPed(int pl, float px)                               /* pedestal: o
     ell(px, 393.0f, 46.0f, 8.0f, COL(26,30,48));                 /* plataforma */
     ell(px, 391.0f, 42.0f, 6.0f, ac);
     ell(px, 390.0f, 36.0f, 4.0f, COL(18,22,38));
-    drawChar(ci, px, 306.0f + bob, 0.74f, on ? 1 : 0, menuT, 1);
+    charOln = 1; drawChar(ci, px, 306.0f + bob, 0.74f, on ? 1 : 0, menuT, 1); charOln = 0;
     {                                                            /* placa do jogador */
         float pw = tw(0.3f, who) + 22.0f;
         hbox(px - pw * 0.5f, 264.0f, px + pw * 0.5f, 280.0f, on ? CA(CSC[pl][0], CSC[pl][1], CSC[pl][2], 0xa0) : CA(70, 78, 96, 0x60), CA(8, 12, 22, 0x78));
