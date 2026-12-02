@@ -7984,6 +7984,9 @@ static void rarRGB(int r, int *R3, int *G3, int *B3)                /* mesma cor
     else hue3(menuT * 0.01f, R3, G3, B3);
 }
 
+#ifndef CS_OUTLINE_ALL
+#define CS_OUTLINE_ALL 0   /* 1 = todas as cartas da escolha com contorno (mais bonito, mas pesa no menu e pode faltar audio); 0 = so a carta em foco e as escolhidas */
+#endif
 static void csTile(int slot, float x, float y)
 {
     const float w = 62.0f, h = 50.0f;
@@ -8012,7 +8015,7 @@ static void csTile(int slot, float x, float y)
         gradV(x + 2.0f, y + 2.0f, x + w - 2.0f, y + h * 0.62f, CA(rr / 2 + 10, rg / 2 + 10, rb / 2 + 16, 0x3c), CA(rr / 2, rg / 2, rb / 2, 0x00));   /* luz de estudio vinda de cima */
         discN(x + w * 0.5f, y + 20.0f, 24.0f, CA(rr, rg, rb, 0x14), 16);                     /* aura em 2 camadas atras do rosto */
         discN(x + w * 0.5f, y + 20.0f, 16.0f, CA(rr, rg, rb, 0x22), 16);
-        bustYMax = 29.0f; charOln = 1;                                                      /* carta: mostra mais do corpo (ombros e bracos) e ganha contorno escuro */
+        bustYMax = 29.0f; charOln = (CS_OUTLINE_ALL || isCur || col >= 0);                  /* carta: mostra mais do corpo (ombros e bracos); contorno escuro so na carta em foco/escolhida */
         drawChar(csOrd[slot], x + w * 0.5f, y + 20.5f, 0.44f, isCur ? 1 : 0, menuT, 0);
         bustYMax = 25.0f; charOln = 0;
         rect(x + 6.0f, y + h - 6.0f, x + w - 6.0f, y + h - 4.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
