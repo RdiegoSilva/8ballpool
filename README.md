@@ -477,3 +477,8 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 - Caixas e painéis do HUD com cantos arredondados e degradê contínuo (sem faixas).
 - Céu, feltro da mesa de fundo e faixa do título com degradê suave.
 - Chave `GFX_ROUND` (em main.c, padrão `1`). Se o FPS cair abaixo de 60 no PS2/PCSX2, compile com `GFX_ROUND=0` (ou mude o `#define`) para voltar ao visual antigo, mais leve.
+
+
+### Números e textos mais legíveis
+- **Números das bolas** agora são desenhados com traços suaves (bordas lisas e mais grossas) em vez dos pixels 3x5 de antes: valem para as bolas com textura (`digitInk()`) e para as bolas vetoriais do HUD (`drawNumber()`). Os dígitos ficam em `DGL` no `main.c`.
+- **Textos**: o contorno escuro das letras ficou quase opaco (em `textRaw()`), então o texto se destaca em qualquer fundo.

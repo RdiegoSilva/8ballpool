@@ -1312,7 +1312,7 @@ static void textRaw(float x, float y, float s, u64 c, const char *t)
     qx = FT_CW * kx; qy = FT_CH * ky; ox = 2.0f * kx; oy = 4.0f * ky;
     al = (int)((c >> 24) & 0xff);
     outl = al >= 0x50 && (int)(c & 0xff) + (int)((c >> 8) & 0xff) + (int)((c >> 16) & 0xff) >= 120;   /* sem contorno em texto apagado/escuro */
-    olc = GS_SETREG_RGBAQ(0, 0, 0, (al * 4) / 5, 0x00);
+    olc = GS_SETREG_RGBAQ(0, 0, 0, (al * 15) / 16, 0x00);   /* contorno quase opaco: o texto se destaca em qualquer fundo */
     for (pass = outl ? 0 : 1; pass < 2; pass++) {          /* 1o todos os contornos, 2o as letras (contorno de uma letra nao come a vizinha) */
         const char *q = t;
         float cx = x;
@@ -1368,33 +1368,87 @@ static void dbgDraw(void)
 }
 #endif
 
-/* fonte 3x5 para os numeros das bolas */
-static const char *DIG[10] = {
-    "111101101101111", "010110010010111", "111001111100111", "111001111001111",
-    "101101111001001", "111100111001111", "111100111101111", "111001010010010",
-    "111101111101111", "111101111001111"
+/* numeros das bolas: tracos suaves (distancia ate segmentos) em vez de pixels 3x5. Coordenadas do glifo: x -0.5..0.5, y -0.8..0.8 (y para baixo) */
+typedef struct { signed char n; float p[14][2]; } DPoly;
+static const DPoly DGL[10][2] = {
+ /*0*/ {{9,{{-0.16f,-0.66f},{0.16f,-0.66f},{0.36f,-0.46f},{0.36f,0.46f},{0.16f,0.66f},{-0.16f,0.66f},{-0.36f,0.46f},{-0.36f,-0.46f},{-0.16f,-0.66f}}},{0}},
+ /*1*/ {{3,{{-0.24f,-0.40f},{0.06f,-0.66f},{0.06f,0.66f}}},{2,{{-0.26f,0.66f},{0.34f,0.66f}}}},
+ /*2*/ {{7,{{-0.36f,-0.40f},{-0.16f,-0.66f},{0.16f,-0.66f},{0.36f,-0.42f},{0.36f,-0.20f},{-0.36f,0.66f},{0.38f,0.66f}}},{0}},
+ /*3*/ {{7,{{-0.36f,-0.52f},{-0.18f,-0.66f},{0.16f,-0.66f},{0.36f,-0.46f},{0.36f,-0.16f},{0.16f,0.0f},{-0.08f,0.0f}}},{6,{{0.16f,0.0f},{0.36f,0.16f},{0.36f,0.46f},{0.16f,0.66f},{-0.18f,0.66f},{-0.36f,0.52f}}}},
+ /*4*/ {{4,{{0.16f,0.66f},{0.16f,-0.66f},{-0.38f,0.22f},{0.40f,0.22f}}},{0}},
+ /*5*/ {{9,{{0.34f,-0.66f},{-0.28f,-0.66f},{-0.34f,-0.08f},{0.10f,-0.18f},{0.30f,-0.04f},{0.36f,0.20f},{0.36f,0.46f},{0.16f,0.66f},{-0.18f,0.66f}}},{2,{{-0.18f,0.66f},{-0.36f,0.52f}}}},
+ /*6*/ {{12,{{0.28f,-0.56f},{0.10f,-0.66f},{-0.12f,-0.66f},{-0.36f,-0.42f},{-0.36f,0.46f},{-0.16f,0.66f},{0.16f,0.66f},{0.36f,0.46f},{0.36f,0.14f},{0.16f,-0.06f},{-0.16f,-0.06f},{-0.36f,0.14f}}},{0}},
+ /*7*/ {{3,{{-0.36f,-0.66f},{0.38f,-0.66f},{-0.08f,0.66f}}},{0}},
+ /*8*/ {{9,{{-0.16f,-0.66f},{0.16f,-0.66f},{0.32f,-0.50f},{0.32f,-0.20f},{0.16f,-0.04f},{-0.16f,-0.04f},{-0.32f,-0.20f},{-0.32f,-0.50f},{-0.16f,-0.66f}}},{9,{{-0.16f,-0.04f},{0.16f,-0.04f},{0.36f,0.14f},{0.36f,0.46f},{0.16f,0.66f},{-0.16f,0.66f},{-0.36f,0.46f},{-0.36f,0.14f},{-0.16f,-0.04f}}}},
+ /*9*/ {{12,{{-0.28f,0.56f},{-0.10f,0.66f},{0.12f,0.66f},{0.36f,0.42f},{0.36f,-0.46f},{0.16f,-0.66f},{-0.16f,-0.66f},{-0.36f,-0.46f},{-0.36f,-0.14f},{-0.16f,0.06f},{0.16f,0.06f},{0.36f,-0.14f}}},{0}}
 };
 
-static void drawDigit(int d, float x0, float y0, float p)
+static float dgSeg(float px, float py, float ax, float ay, float bx, float by)
 {
-    int k;
-    for (k = 0; k < 15; k++)
-        if (DIG[d][k] == '1') {
-            float px = x0 + (k % 3) * p, py = y0 + (k / 3) * p;
-            rect(px, py, px + p, py + p, COL(15,15,15));
+    float vx = bx - ax, vy = by - ay, wx = px - ax, wy = py - ay, t = vx * vx + vy * vy, d;
+    t = t > 0.0f ? (wx * vx + wy * vy) / t : 0.0f;
+    if (t < 0.0f) t = 0.0f; else if (t > 1.0f) t = 1.0f;
+    wx -= vx * t; wy -= vy * t; d = wx * wx + wy * wy;
+    return d;
+}
+
+/* cobertura (0..1) do digito d no ponto (u,v) do glifo; th = meia espessura do traco */
+static float dgCover(int d, float u, float v, float th)
+{
+    float best = 1e9f, e;
+    int s, k;
+    for (s = 0; s < 2; s++) {
+        const DPoly *q = &DGL[d][s];
+        for (k = 0; k + 1 < q->n; k++) {
+            float dd = dgSeg(u, v, q->p[k][0], q->p[k][1], q->p[k + 1][0], q->p[k + 1][1]);
+            if (dd < best) best = dd;
         }
+    }
+    best = sqrtf(best);
+    e = (th - best) / 0.05f + 0.5f;                  /* borda suave de ~0.05 */
+    return e < 0.0f ? 0.0f : (e > 1.0f ? 1.0f : e);
+}
+
+static float digitInk(int n, float gu, float gv)
+{
+    if (n < 10) return dgCover(n, gu, gv, 0.15f);
+    {
+        const float sc = 0.64f, gap = 0.37f;           /* dois digitos: cada um a 64%, lado a lado */
+        float u1 = (gu + gap) / sc, u2 = (gu - gap) / sc, v = gv / sc, a, b;
+        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.19f) : 0.0f;
+        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.19f) : 0.0f;
+        return a > b ? a : b;
+    }
+}
+
+/* digito em tracos: cada segmento vira um retangulo grosso com pontas quadradas (sem buraco nas quinas). u0,v0 = centro; k = tamanho de 1 unidade do glifo */
+static void drawDigit(int d, float u0, float v0, float k, float th)
+{
+    int sdx, j;
+    float h = th * k;
+    if (h < 0.55f) h = 0.55f;                         /* traco minimo de ~1 pixel: nao some em bola pequena */
+    for (sdx = 0; sdx < 2; sdx++) {
+        const DPoly *q = &DGL[d][sdx];
+        for (j = 0; j + 1 < q->n; j++) {
+            float ax = u0 + q->p[j][0] * k,     ay = v0 + q->p[j][1] * k;
+            float bx = u0 + q->p[j + 1][0] * k, by = v0 + q->p[j + 1][1] * k;
+            float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy), nx, ny;
+            if (l < 0.001f) continue;
+            dx /= l; dy /= l; nx = -dy * h; ny = dx * h;
+            ax -= dx * h; ay -= dy * h; bx += dx * h; by += dy * h;      /* pontas quadradas */
+            quad(ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny, COL(15,15,15));
+        }
+    }
 }
 
 static void drawNumber(int n, float cx, float cy, float r)
 {
-    disc(cx, cy, r * 0.50f, COL(250,250,245));
-    if (n < 10) {
-        float p = r * 0.16f;
-        drawDigit(n, cx - 1.5f*p, cy - 2.5f*p, p);
-    } else {
-        float p = r * 0.105f;
-        drawDigit(n / 10, cx - 3.5f*p, cy - 2.5f*p, p);
-        drawDigit(n % 10, cx + 0.5f*p,  cy - 2.5f*p, p);
+    float u = r * 0.50f;                               /* 1 unidade do glifo = metade do raio da bola (a mesma proporcao da textura) */
+    disc(cx, cy, u, COL(250,250,245));
+    if (n < 10) drawDigit(n, cx, cy, u, 0.15f);
+    else {
+        drawDigit(n / 10, cx - 0.37f * u, cy, u * 0.64f, 0.19f);
+        drawDigit(n % 10, cx + 0.37f * u, cy, u * 0.64f, 0.19f);
     }
 }
 
@@ -1487,23 +1541,6 @@ static float cLon[SKW * SS], sLon[SKW * SS], cLat[SKH * SS], sLat[SKH * SS];
 static float mP[NLAT + 1][NLON + 1][3];
 static float mUV[NLAT + 1][NLON + 1][2];
 
-static int digitInk(int n, float gu, float gv)
-{
-    float cs; int ix, iy;
-    if (n < 10) {
-        cs = 0.32f;
-        ix = (int)floorf((gu + 1.5f*cs) / cs); iy = (int)floorf((gv + 2.5f*cs) / cs);
-        if (ix < 0 || ix > 2 || iy < 0 || iy > 4) return 0;
-        return DIG[n][iy*3 + ix] == '1';
-    }
-    cs = 0.21f;
-    ix = (int)floorf((gu + 3.5f*cs) / cs); iy = (int)floorf((gv + 2.5f*cs) / cs);
-    if (iy < 0 || iy > 4 || ix < 0 || ix > 6) return 0;
-    if (ix < 3) return DIG[n / 10][iy*3 + ix] == '1';
-    if (ix == 3) return 0;
-    return DIG[n % 10][iy*3 + (ix - 4)] == '1';
-}
-
 /* caveirinha 7x6 para o estilo CAVEIRA: 1 osso, 2 buraco */
 static int skullInk(float u, float v)
 {
@@ -1546,7 +1583,7 @@ static void renderSkin(int id, int ox, int oy)
                     for (k = 0; k < 4; k++)
                         if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? 0.25f : 0.016f)) {
                             cr = cg = cb = 248;
-                            if (skinNum[id] && digitInk(id, gu[k] / 0.50f, gv / 0.50f)) cr = cg = cb = 20;
+                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / 0.50f, gv / 0.50f); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
                             break;
                         }
                 }
