@@ -163,8 +163,8 @@ static int   fineHold, dpadHold;                                 /* tempo segura
 #define JUMP_CLEAR 11.0f                           /* acima desta altura a branca passa por cima das outras bolas */
 static float spinV, spinVCur, spinVK;              /* efeito vertical: + rola (segue), - puxa (volta) */
 static int   jumpArm;                              /* 1 = a proxima tacada faz a branca pular */
-static int   charRand[2], tableRandom;            /* ALEATORIO: sorteia o personagem / a mesa ao iniciar a partida */
-static int   charSel[2] = { 0, 1 }, overT;         /* personagens (caricaturas) e relogio da tela de fim */
+static int   charRand[4], tableRandom;            /* ALEATORIO: sorteia o personagem / a mesa ao iniciar a partida */
+static int   charSel[4] = { 0, 1, 2, 3 }, overT;         /* personagens (caricaturas) e relogio da tela de fim */
 
 #define POC 12.0f                                  /* quina: o buraco encosta no canto do feltro mas NAO invade a mesa (so cobre as pontas das tabelas) */
 #define POM 14.2f                                   /* meio: o buraco fica na tabela, encostando no feltro sem invadir */
@@ -370,7 +370,7 @@ static unsigned int rnd(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; r
 #define CAM_SY  374.0f                   /* y da tela onde essa borda fica */
 static int camOn = 0;                    /* 1 so enquanto desenha a cena da mesa */
 static int camMode = 1;                  /* opcao CAMERA (Opcoes e Pausa): 0 = normal (de cima), 1 = 3D com perspectiva, 2 = 1a pessoa */
-static const char *CAM_NAME[3] = { "NORMAL", "3D", "1A PESSOA" };
+static const char *CAM_NAME[4] = { "NORMAL", "3D", "1A PESSOA", "TV" };
 
 /* ---------- CAMERA 1a PESSOA ----------
    A camera fica atras e acima da bola branca, inclinada para baixo, olhando na direcao da mira (ang). E uma perspectiva de verdade:
@@ -383,8 +383,8 @@ static const char *CAM_NAME[3] = { "NORMAL", "3D", "1A PESSOA" };
 #define FP_CY     236.0f
 #define FP_NEAR   18.0f     /* plano proximo (profundidade minima que ainda desenha) */
 #define FP_SM     40.0f     /* margem fora da tela onde os poligonos sao recortados (o GS nao aceita coordenadas enormes) */
-#define FP_BACK0  150.0f    /* pose da MIRA: distancia atras da branca (no plano da mesa) */
-#define FP_H0     96.0f     /*   altura da camera */
+#define FP_BACK0  125.0f    /* pose da MIRA: distancia atras da branca (no plano da mesa) */
+#define FP_H0     84.0f     /*   altura da camera */
 #define FP_PIT0   0.30f     /*   inclinacao para baixo, em radianos (0.30 = 17 graus) */
 #define FP_BACK1  250.0f    /* pose ROLANDO: camera sobe e recua */
 #define FP_H1     200.0f
@@ -1820,6 +1820,10 @@ static void drawBallMesh(int id, float x, float y, float r)
         discN(x - r*0.40f, y - r*0.44f, r*0.15f, GS_SETREG_RGBAQ(255, 255, 255, 0x50, 0x00), 6);
     }
     discN(x - r*0.42f, y - r*0.46f, r*0.09f, GS_SETREG_RGBAQ(255, 255, 255, 0x80, 0x00), 4);
+    /* UPGRADE: luz de contorno no lado oposto e reflexo da luminaria */
+    discN(x + r*0.58f, y + r*0.46f, r*0.14f, GS_SETREG_RGBAQ(200, 225, 255, 0x30, 0x00), 6);
+    discN(x + r*0.35f, y + r*0.66f, r*0.11f, GS_SETREG_RGBAQ(200, 225, 255, 0x24, 0x00), 4);
+    discN(x - r*0.12f, y - r*0.55f, r*0.08f, GS_SETREG_RGBAQ(255, 255, 255, 0x50, 0x00), 4);
 #else
     /* brilho da luz (fixo na tela), em 3 camadas: halo suave, brilho e ponto de luz */
     discN(x - r*0.30f, y - r*0.32f, r*0.46f, GS_SETREG_RGBAQ(255, 255, 255, 0x16, 0x00), 8);
@@ -1891,7 +1895,7 @@ static int repSaveFT[16], repSaveFP[16], repSavePk[16];
 static float repSaveFX[16], repSaveFY[16], repSaveM[16][9];
 
 /* contexto da partida (mesa, cores, personagens...) para rever o replay depois, pela tela de configurar */
-typedef struct { int tableSel, tTable, tourney, gmode, mode, colSel[2], charSel[2], ballTheme, wbSel[2], gdSel[2]; } RepCtx;
+typedef struct { int tableSel, tTable, tourney, gmode, mode, colSel[2], charSel[4], ballTheme, wbSel[2], gdSel[2]; } RepCtx;
 static RepCtx repCtx, repCtxTmp;
 static int repHave, repFromSetup;                     /* repHave: existe replay da partida anterior (so ate a proxima tacada) */
 static void repCtxGet(RepCtx *c)
@@ -2023,6 +2027,13 @@ static int isBot(void) { return mode == 0 && cur == 1; }
 static const char *pname1(int pl);
 /* 2x2 e cara ou coroa. toss: 0 nada, 1 formato, 2 cara/coroa, 3 lado ou bola, 4 lado, 5 bola */
 static int duoSel, tAnim, toss, tSel, tWin, tFirst, tBallDone, tSideDone, duo, member[2], lastCur, brkRight;
+static int cueAlt[2];                                 /* 2x2: taco do parceiro que esta esperando */
+static void duoSwap(int t)                            /* charSel[t] = quem joga agora no time t; charSel[t + 2] = parceiro */
+{
+    int v = charSel[t]; charSel[t] = charSel[t + 2]; charSel[t + 2] = v;
+    v = cueSel[t]; cueSel[t] = cueAlt[t]; cueAlt[t] = v;
+}
+static void duoRestore(void) { int t; for (t = 0; t < 2; t++) if (member[t]) { duoSwap(t); member[t] = 0; } }
 #define HEADB (brkRight ? TX0 + TX1 - HEADX : HEADX)
 static const char *pname(int pl)
 {
@@ -2181,7 +2192,7 @@ static void newGame(int m)
     copSel = 0; copOpen = 0; copTgt = 0; lockBall = 0; lockOwner = 0; sirenT[0] = sirenT[1] = 0; ghostBall = 0; chSel = 0; chOpen = 0; cornBall = 0; cornOwner = 0; chiqOn = 0; chiqOwner = -1;
     turnReset = 1; turnCur = -1;
     repKeepN = 0;                                        /* partida nova: nenhum replay guardado */
-    brkRight = 0; member[0] = member[1] = 0; lastCur = 0;
+    brkRight = 0; duoRestore(); cueAlt[0] = cueAlt[1] = 0; lastCur = 0;
     duo = (training || tourney) ? 0 : duoSel;
     toss = training ? 0 : 2; tSel = 0; tAnim = 0;
     sprintf(buf, gmode == GM_BR ? "%s COMECA" : "%s - QUEBRA", pname(0));
@@ -3080,7 +3091,7 @@ static void prLoad(int merge)
     for (k = 0; k < P_N; k++) if (prBuf.meu[k] >= 0 && prBuf.meu[k] < MMAX[k]) meu[k] = prBuf.meu[k];
     sndOn = !!prBuf.opt[0]; musOn = !!prBuf.opt[1]; fxOn = !!prBuf.opt[3]; tipsOn = !!prBuf.opt[4];
     if (prBuf.opt[2] >= 0 && prBuf.opt[2] <= 10) volLvl = prBuf.opt[2];
-    if (prBuf.opt[5] >= 0 && prBuf.opt[5] <= 2) camMode = prBuf.opt[5];
+    if (prBuf.opt[5] >= 0 && prBuf.opt[5] <= 3) camMode = prBuf.opt[5];
 #else
     (void)merge;
 #endif
@@ -7240,13 +7251,13 @@ static void drawCueMenu(void)
     text(320.0f - tw(0.62f, "TACOS") * 0.5f, 8, 0.62f, COL(255, 215, 70), "TACOS");
 
     for (t = 0; t < NCATT; t++) {                                     /* abas */
-        float x1 = 14.0f + t * 99.0f, x2 = x1 + 95.0f;
+        float x1 = 8.0f + t * 89.5f, x2 = x1 + 86.0f;
         int on = (t == tab);
         cham(x1, on ? 42.0f : 46.0f, x2, 70.0f, 4.0f, on ? COL(20, 21, 30) : COL(76, 78, 104));
         if (on) rect(x1 + 10, 68, x2 - 10, 70, COL(255, 215, 70));
         {
             float sc = 0.36f, w = tw(sc, CATT_N[t]);
-            if (w > 85.0f) { sc *= 85.0f / w; w = 85.0f; }
+            if (w > 78.0f) { sc *= 78.0f / w; w = 78.0f; }
             text((x1 + x2) * 0.5f - w * 0.5f, on ? 50.0f : 52.0f, sc, t == 5 ? rarCol(5) : (on ? COL(255, 230, 110) : COL(225, 228, 240)), CATT_N[t]);
         }
     }
@@ -7343,6 +7354,7 @@ static const int MB_ID[NMB] = { 0, 1, 3, 5, 8, 9, 11, 13, 14, 2 };
 static void menuInit(void)
 {
     int i;
+    duoRestore();
     for (i = 0; i < 16; i++) b[i].in = 0;
     for (i = 0; i < NMB; i++) {
         int id = MB_ID[i];
@@ -8016,21 +8028,24 @@ static void bracketInput(u32 pr)
 #define CS_COLS 7
 #define CS_ROWS 3
 #define CS_RND  NCHARS                                /* casa do ALEATORIO (depois dos personagens; as ultimas casas ficam vazias) */
-static int csStage, csReady[2], csPos, csInit;        /* csStage: 0 jogador 1 escolhe, 1 jogador 2 (ou BOT) escolhe, 2 os dois prontos */
-static const u8 CSC[2][3] = { {255,215,60}, {90,220,255} };   /* cor de cada jogador: dourado e ciano */
+static int csStage, csReady[4], csPos, csInit;        /* csStage: 0 jogador 1 escolhe, 1 jogador 2 (ou BOT) escolhe, 2 os dois prontos */
+static const u8 CSC[4][3] = { {255,215,60}, {90,220,255}, {255,140,60}, {150,255,130} };   /* cor de cada jogador: dourado e ciano */
 
 static int csSlot(int pl) { csOrdInit(); return charRand[pl] ? CS_RND : csInv[charSel[pl]]; }
-static int csChooser(void) { return csStage < 2 ? csStage : (SOLO ? 0 : 1); }
-static int csTaken(int pl, int slot)                  /* o outro jogador ja travou este personagem? */
+static int csN(void) { return SOLO ? 1 : (duoSel ? 4 : 2); }   /* quantos personagens escolher */
+static int csChooser(void) { return csStage < csN() ? csStage : csN() - 1; }
+static int csOwner(int pl, int slot)                  /* quem ja travou este personagem (-1 = ninguem) */
 {
-    int o = 1 - pl;
+    int o;
     csOrdInit();
-    return !SOLO && slot < NCHARS && csReady[o] && !charRand[o] && charSel[o] == csOrd[slot];
+    if (slot < NCHARS) for (o = 0; o < csN(); o++) if (o != pl && csReady[o] && !charRand[o] && charSel[o] == csOrd[slot]) return o;
+    return -1;
 }
+static int csTaken(int pl, int slot) { return csOwner(pl, slot) >= 0; }
 static void csEnsure(void)
 {
     if (csInit) return;
-    csInit = 1; csStage = 0; csReady[0] = csReady[1] = 0; csPos = csSlot(0);
+    csInit = 1; csStage = 0; memset(csReady, 0, sizeof csReady); csPos = csSlot(0);
 }
 static int csMove(int pos, int dx, int dy)            /* anda pela grade pulando as casas vazias */
 {
@@ -8046,10 +8061,12 @@ static void csApply(int pl)                           /* aplica a casa do cursor
     if (csPos == CS_RND) charRand[pl] = 1;
     else if (!csTaken(pl, csPos)) { csOrdInit(); charRand[pl] = 0; charSel[pl] = csOrd[csPos]; }
     if (pl == 0 && !charRand[0] && (charSel[0] == 16 || charSel[0] == 17)) tableAuto = 1;      /* COVEIRO: usa a mesa Cemiterio */
-    if (pl == 0 && !SOLO && !charRand[0] && !charRand[1] && charSel[0] == charSel[1]) {     /* o 2o jogador ainda nao escolheu: sai da frente */
-        int c = charSel[1];
-        do { c = (c + 1) % NCHARS; } while (c == charSel[0]);
-        charSel[1] = c;
+    if (!charRand[pl]) {                                   /* quem ainda nao escolheu sai da frente */
+        int o, k;
+        for (o = 0; o < csN(); o++) {
+            if (o == pl || csReady[o] || charRand[o] || charSel[o] != charSel[pl]) continue;
+            for (k = 0; k < csN(); ) { if (k != o && charSel[k] == charSel[o]) { charSel[o] = (charSel[o] + 1) % NCHARS; k = 0; } else k++; }
+        }
     }
 }
 static int csEd, csEdLin;                              /* editor aberto e linha atual */
@@ -8069,32 +8086,32 @@ static void csInput(u32 pr)
     csEnsure();
     pl = csChooser();
     if (csEd) { edInput(pr); return; }
-    if ((pr & PAD_SQUARE) && csStage < 2 && csPos < NCHARS && csOrd[csPos] == CH_MEU && !csTaken(pl, csPos)) { csApply(pl); csEd = 1; csEdLin = 0; return; }
+    if ((pr & PAD_SQUARE) && csStage < csN() && csPos < NCHARS && csOrd[csPos] == CH_MEU && !csTaken(pl, csPos)) { csApply(pl); csEd = 1; csEdLin = 0; return; }
     if (pr & PAD_L1) { setStep = 0; setSel = 0; return; }
     if (pr & (PAD_R1 | PAD_START)) { setStep = 2; setSel = 0; return; }
     if (pr & PAD_CIRCLE) {                                      /* O: destrava o ultimo jogador (no comeco, volta uma etapa) */
         if (csStage == 0) { setStep = 0; setSel = 0; return; }
-        csStage = (csStage == 2) ? (SOLO ? 0 : 1) : 0;
+        csStage = (csStage >= csN()) ? csN() - 1 : csStage - 1;
         csReady[csStage] = 0; csPos = csSlot(csStage);
         return;
     }
-    if (csStage == 2) { if (pr & PAD_CROSS) { setStep = 2; setSel = 0; } return; }
+    if (csStage >= csN()) { if (pr & PAD_CROSS) { setStep = 2; setSel = 0; } return; }
     if (dx || dy) { csPos = csMove(csPos, dx, dy); csApply(pl); }
     if (pr & PAD_CROSS) {
         if (csTaken(pl, csPos)) return;
         csApply(pl);
         csReady[pl] = 1;
-        if (pl == 0 && !SOLO) { csStage = 1; csPos = csSlot(1); } else csStage = 2;
+        csStage = pl + 1; if (csStage < csN()) csPos = csSlot(csStage);
     }
 }
 
 static void resolveRandoms(void)                /* ALEATORIO: sorteia personagens (diferentes entre si) e a mesa */
 {
     int pl;
-    for (pl = 0; pl < 2; pl++) {
-        int o = charSel[1 - pl], c, tries = 0;
+    for (pl = 0; pl < (duoSel ? 4 : 2); pl++) {
+        int c, k, used, tries = 0;
         if (!charRand[pl]) continue;
-        do { c = (int)(rnd() % NCHARS); } while (c == o && ++tries < 60);
+        do { c = (int)(rnd() % NCHARS); used = 0; for (k = 0; k < (duoSel ? 4 : 2); k++) if (k != pl && charSel[k] == c) used = 1; } while (used && ++tries < 60);
         charSel[pl] = c;
     }
     if (tableRandom && !tableAuto) tableSel = (int)(rnd() % NTABLES);
@@ -8215,11 +8232,11 @@ static void rarRGB(int r, int *R3, int *G3, int *B3)                /* mesma cor
 static void csTile(int slot, float x, float y)
 {
     const float w = 62.0f, h = 50.0f;
-    int i, ch = csChooser(), isCur = (slot == csPos && csStage < 2), own = -1, col;
+    int i, ch = csChooser(), isCur = (slot == csPos && csStage < csN()), own = -1, col;
     float pu = 0.5f + 0.5f * sinf(menuT * 0.2f);
     u64 bc;
     int rr = 96, rg = 104, rb = 122;                              /* cor da carta: a da raridade (ou cinza se vazia) */
-    for (i = 0; i < (SOLO ? 1 : 2); i++) if (csReady[i] && slot == csSlot(i)) own = i;
+    for (i = 0; i < csN(); i++) if (csReady[i] && slot == csSlot(i)) own = i;
     col = isCur ? ch : own;
     if (isCur) { y -= 3.0f; }                                     /* a carta escolhida sobe um pouco */
     csOrdInit();
@@ -8265,12 +8282,12 @@ static void csTile(int slot, float x, float y)
 static void csPed(int pl, float px)                               /* pedestal: o personagem escolhido, nome e situacao */
 {
     int ci = charRand[pl] ? (menuT / 90) % NCHARS : charSel[pl];
-    int hot = (csStage < 2 && csChooser() == pl), rdy = csReady[pl];
+    int hot = (csStage < csN() && csChooser() == pl), rdy = csReady[pl];
     float bob = hot ? -1.0f * (0.5f + 0.5f * sinf(menuT * 0.06f)) : 0.0f;      /* sobe e desce de leve (antes pulava) */
     int on = hot || rdy;
     u64 ac = on ? COL(CSC[pl][0], CSC[pl][1], CSC[pl][2]) : COL(70,80,104);
     const char *nm = charRand[pl] ? "ALEATORIO" : CHAR_NAME[ci], *st;
-    const char *who = (pl == 1 && oppSel == 0) ? "BOT" : pnames[pl];
+    const char *who = (oppSel == 0 && (pl & 1)) ? (duoSel ? (pl == 1 ? "BOT 1" : "BOT 2") : "BOT") : (pl == 2 ? "JOGADOR 3" : (pl == 3 ? "JOGADOR 4" : pnames[pl]));
     u64 sc;
     int k;
     if (on) {                                                    /* holofote: cone de luz + aura no chao */
@@ -8292,7 +8309,7 @@ static void csPed(int pl, float px)                               /* pedestal: o
     text(px - tw(0.34f, nm) * 0.5f, 399.0f, 0.34f, on ? COL(255,240,150) : COL(175,185,195), nm);
     if (rdy)      { st = "PRONTO!";            sc = COL(120,255,150); }
     else if (hot) { st = "ESCOLHENDO...";      sc = ((menuT / 20) & 1) ? COL(255,230,90) : COL(190,160,50); }
-    else          { st = pl == 1 && oppSel == 0 ? "BOT" : "AGUARDANDO"; sc = COL(120,130,148); }
+    else          { st = (pl & 1) && oppSel == 0 ? "BOT" : "AGUARDANDO"; sc = COL(120,130,148); }
     hbox(px - 48.0f, 409.0f, px + 48.0f, 421.0f, rdy ? COL(90,200,120) : (hot ? COL(255,215,60) : COL(70,78,96)), CA(8, 14, 28, 0x80));
     text(px - tw(0.24f, st) * 0.5f, 412.0f, 0.24f, sc, st);
 }
@@ -8403,16 +8420,16 @@ static void drawCharSelect(void)
     rect(0, 244, 640, 262, CA(74, 34, 130, 0x50));
     rect(0, 244, 640, 246, CA(255, 205, 60, 0x70));
     rect(0, 260, 640, 262, CA(255, 205, 60, 0x70));
-    if (csStage == 2) {
+    if (csStage >= csN()) {
         if ((menuT / 25) & 1) textC(248, 0.34f, COL(120,255,150), "PRONTO! X OU START: PROXIMA ETAPA   O: VOLTAR");
-        else                  textC(248, 0.34f, COL(255,240,150), "OS DOIS JOGADORES ESTAO PRONTOS");
+        else                  textC(248, 0.34f, COL(255,240,150), "TODOS OS JOGADORES ESTAO PRONTOS");
     } else {
         int sl = csPos, id;
         csOrdInit();
         id = sl < NCHARS ? csOrd[sl] : 0;
         if (sl == CS_RND)        sprintf(buf, "J%d: ALEATORIO - SORTEIA UM PERSONAGEM NA HORA DE JOGAR", ch + 1);
         else if (sl > CS_RND)    sprintf(buf, "EM BREVE");
-        else if (csTaken(ch, sl)) sprintf(buf, "%s ESTA EM USO PELO JOGADOR %d", CHAR_NAME[id], 2 - ch);
+        else if (csTaken(ch, sl)) sprintf(buf, "%s ESTA EM USO PELO JOGADOR %d", CHAR_NAME[id], csOwner(ch, sl) + 1);
         else if (id == CH_MEU) sprintf(buf, "MEU PERSONAGEM - APERTE QUADRADO PARA PERSONALIZAR");
         else sprintf(buf, "%s - %s - TACO: %s - MESA: %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]],
                      CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO", CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
@@ -8420,7 +8437,8 @@ static void drawCharSelect(void)
     }
     if (SOLO) csPed(0, 320.0f);
     else {
-        csPed(0, 170.0f); csPed(1, 470.0f);
+        if (duoSel) { csPed(0, 75.0f); csPed(2, 225.0f); csPed(1, 415.0f); csPed(3, 565.0f); }   /* time 1 x time 2 */
+        else { csPed(0, 170.0f); csPed(1, 470.0f); }
         textC(318.0f, 0.9f, COL(255, 215 + (int)(30 * sinf(menuT * 0.07f)), 70), "VS");        /* VS entre os pedestais */
     }
 }
@@ -8817,7 +8835,7 @@ static void optInput(u32 pr)
     case OP_VOL:  if (d) { volLvl += d; if (volLvl < 0) volLvl = 0; if (volLvl > 10) volLvl = 10; musicSetVolume(volLvl); } break;
     case OP_FX:   if (tog) fxOn = !fxOn; break;
     case OP_TIPS: if (tog) tipsOn = !tipsOn; break;
-    case OP_CAM:  if (tog) camMode = (camMode + (d ? d : 1) + 3) % 3; break;
+    case OP_CAM:  if (tog) camMode = (camMode + (d ? d : 1) + 4) % 4; break;
     case OP_CRED: if (pr & PAD_CROSS) state = S_CREDITS; break;
     }
 }
@@ -8840,7 +8858,7 @@ static void drawOptionsScreen(void)
     static const char *LB[NOP] = { "SOM", "MUSICA", "VOLUME DA MUSICA", "EFEITOS DA MESA", "DICAS NA TELA", "CAMERA", "CREDITOS" };
     static const char *DS[NOP] = { "EFEITOS SONOROS DA MESA, DOS MENUS E DA VITORIA", "LIGA E DESLIGA AS MUSICAS DO PEN DRIVE",
                                    "VOLUME DAS MUSICAS (OS EFEITOS NAO MUDAM)", "ANIMACOES DAS MESAS E BRILHO DA MIRA",
-                                   "BARRA DE TECLAS E DICAS NA MIRA", "VISAO: 3D (PERSPECTIVA), NORMAL (DE CIMA) OU 1A PESSOA", "CRIADOR E VERSAO DO JOGO" };
+                                   "BARRA DE TECLAS E DICAS NA MIRA", "VISAO: 3D, NORMAL, 1A PESSOA OU TV", "CRIADOR E VERSAO DO JOGO" };
     static const float OY0[NOP] = { 74, 102, 130, 182, 207, 232, 278 };
     static const int fk[5] = { 6, 7, 0, 1, 3 };
     static const char *const fl[5] = { "ESCOLHER", "MUDAR", "OK", "VOLTAR", "SENHAS" };
@@ -9761,7 +9779,7 @@ static void pauseInput(u32 pr)
     case PI_VOL:     if (d) { volLvl += d; if (volLvl < 0) volLvl = 0; if (volLvl > 10) volLvl = 10; musicSetVolume(volLvl); } break;
     case PI_FX:      if (tog) fxOn = !fxOn; break;
     case PI_TIPS:    if (tog) tipsOn = !tipsOn; break;
-    case PI_CAM:     if (tog) camMode = (camMode + (d ? d : 1) + 3) % 3; break;
+    case PI_CAM:     if (tog) camMode = (camMode + (d ? d : 1) + 4) % 4; break;
     case PI_RESUME:  if (pr & PAD_CROSS) paused = 0; break;
     case PI_REPLAY:  if ((pr & PAD_CROSS) && repKeepN > 1) { paused = 0; repLaunch(state); } break;   /* rever a ultima bola que caiu */
     case PI_PLAYER:  if (pr & PAD_CROSS) pauseView = 2; break;
@@ -10188,11 +10206,19 @@ static float fpAng, fpSX, fpSY, fpBk = FP_BACK0, fpHh = FP_H0, fpPit = FP_PIT0; 
 static float fpGX, fpGY, fpGAng;                          /* ultimo alvo da mira (fica guardado enquanto as bolas rolam) */
 static int fpInit = 0;
 static float fpEase(float k) { return frameK > 1.01f ? 1.0f - powf(1.0f - k, frameK) : k; }   /* suavizacao independente do FPS */
+static float tvX = TCX;                                   /* camera TV: acompanha a branca de lado, devagar */
 static void fpUpdate(void)
 {
     int roll = (state == S_ROLL);
-    float tb = roll ? FP_BACK1 : FP_BACK0, th = roll ? FP_H1 : FP_H0, tp = roll ? FP_PIT1 : FP_PIT0, e, kp, kq, ka;
-    if (!roll && b[0].in) { fpGX = b[0].x; fpGY = b[0].y; fpGAng = ang; }
+    float tb = roll ? FP_BACK1 : FP_BACK0 + (charging ? 45.0f * pwr : 0.0f),   /* recua junto com a forca */
+          th = roll ? FP_H1 : FP_H0, tp = roll ? FP_PIT1 : FP_PIT0, e, kp, kq, ka;
+    if (camMode == 3) {                                   /* TV: alta, do lado de perto da mesa */
+        if (b[0].in) tvX += (TCX + (b[0].x - TCX) * 0.12f - tvX) * fpEase(0.05f);
+        fpC = 0.0f; fpS = -1.0f; fpCp = 0.6402f; fpSp = 0.7682f;
+        fpH = 300.0f; fpPX = tvX; fpPY = TCY + 250.0f;
+        return;
+    }
+    if (b[0].in) { fpGX = b[0].x; fpGY = b[0].y; if (!roll) fpGAng = ang; }   /* segue a branca tambem rolando */
     if (!fpInit) { fpInit = 1; fpSX = fpGX; fpSY = fpGY; fpAng = fpGAng; fpBk = tb; fpHh = th; fpPit = tp; }
     kp = fpEase(0.10f);                                   /* posicao */
     kq = fpEase(roll ? 0.035f : 0.08f);                   /* distancia / altura / inclinacao: sobe devagar, volta um pouco mais rapido */
@@ -10291,8 +10317,9 @@ static void drawScene(void)
     }
     camOn = 0;
 #if CAM_3D
-    camFP = (camMode == 2 && (state == S_AIM || state == S_STRIKE || state == S_ROLL));
+    camFP = (camMode >= 2 && (state == S_AIM || state == S_STRIKE || state == S_ROLL));
     if (camMode != 2) fpInit = 0;
+    if (camMode != 3) tvX = TCX;
     if (camFP) { fpUpdate(); fpBackdrop(); }
     else
 #endif
@@ -10964,7 +10991,7 @@ int main(int argc, char *argv[])
 
         if (duo && !toss && (state == S_AIM || state == S_PLACE) && cur != lastCur) {     /* 2x2: reveza a dupla */
             char m[48];
-            member[lastCur] ^= 1; lastCur = cur;
+            member[lastCur] ^= 1; duoSwap(lastCur); lastCur = cur;
             sprintf(m, "VEZ DE %s", pname(cur)); setmsg(m);
         }
         if (toss && state == S_AIM) tossInput(pressed);
