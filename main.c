@@ -222,6 +222,7 @@ static const int MMAX[P_N] = { 5, 5, NCOR, 8, NCOR, 4, NCOR, 2, NCOR, 3, 6 };
 static const struct { int slot, val, price; const char *name; } RARE[NRARE] = {
     { P_CHAPEU, 6, 500, "CAPACETE" }, { P_CHAPEU, 7, 600, "AUREOLA" }, { P_ACESS, 5, 700, "CAPA" },
     { P_CHAPEU, 4, 800, "COROA" }, { P_ROUPA, 3, 1000, "ROUPA DOURADA" } };
+static int cheatInf, superCue;                       /* senhas (valem ate desligar) */
 static int rareOwn, pScr, rareSel, seqNow;            /* pScr: 1 = estatisticas, 2 = loja do personagem */
 enum { ST_JOGOS, ST_VIT, ST_DER, ST_SEQ, ST_TORN, ST_N };
 static int stats[ST_N];
@@ -2016,7 +2017,18 @@ static float ballRad(int k) { return chiqBall(k) ? R * CHIQ_R : R; }
 
 static void setmsg(const char *s) { strncpy(msg, s, 63); msg[63] = 0; msgTimer = 150; }
 static int isBot(void) { return mode == 0 && cur == 1; }
-static const char *pname(int pl) { return (pl == 1 && mode == 0) ? (tourney ? tName[tOpp] : "BOT") : pnames[pl]; }
+static const char *pname1(int pl);
+/* 2x2 e cara ou coroa. toss: 0 nada, 1 formato, 2 cara/coroa, 3 lado ou bola, 4 lado, 5 bola */
+static int toss, tSel, tWin, tFirst, tBallDone, tSideDone, duo, member[2], lastCur, brkRight;
+#define HEADB (brkRight ? TX0 + TX1 - HEADX : HEADX)
+static const char *pname(int pl)
+{
+    static const char *const H[2][2] = { { "JOGADOR 1", "JOGADOR 3" }, { "JOGADOR 2", "JOGADOR 4" } };
+    static const char *const B[2] = { "BOT 1", "BOT 2" };
+    if (duo) return (pl == 1 && mode == 0) ? B[member[1]] : H[pl][member[pl]];
+    return pname1(pl);
+}
+static const char *pname1(int pl) { return (pl == 1 && mode == 0) ? (tourney ? tName[tOpp] : "BOT") : pnames[pl]; }
 static int botCue;                                       /* MESTRE: taco que o bot escolheu para esta tacada */
 static int botMaster(void) { return mode == 0 && cur == 1 && botLevel == 4 && abilOn && !onlyClassic; }   /* dificuldade MESTRE: o bot usa tacos e poderes */
 /* MESTRE: na tacada da bola 8 e preciso escolher (cantar) a cacapa; a bola 8 cair em outra cacapa e derrota */
@@ -2166,6 +2178,9 @@ static void newGame(int m)
     copSel = 0; copOpen = 0; copTgt = 0; lockBall = 0; lockOwner = 0; sirenT[0] = sirenT[1] = 0; ghostBall = 0; chSel = 0; chOpen = 0; cornBall = 0; cornOwner = 0; chiqOn = 0; chiqOwner = -1;
     turnReset = 1; turnCur = -1;
     repKeepN = 0;                                        /* partida nova: nenhum replay guardado */
+    brkRight = 0; member[0] = member[1] = 0; lastCur = 0;
+    if (training || tourney) duo = 0;
+    toss = training ? 0 : (tourney ? 2 : 1); tSel = 0;
     sprintf(buf, gmode == GM_BR ? "%s COMECA" : "%s - QUEBRA", pname(0));
     setmsg(buf);
     autoAim();                                           /* ja comeca mirando numa bola sua (no meio), nao no angulo 0 */
@@ -2390,12 +2405,12 @@ static void shoot(float p)
     if (abilCD[cur] > 0) abilCD[cur]--;
     abilKind = AB_NONE; abilT = 0; fricMul = 1.0f; pockMul = 1.0f; abilForgive = 0; hackOn = 0; grinchOn = 0; abilExtra = 0; rastT = -1;
     graveOn = 0; buryBall = 0; buryT = 0; ghostBall = 0;
-    bloodShot = vampOn(cur) && blood[cur] >= BLOOD_MAX;
+    bloodShot = (vampOn(cur) && blood[cur] >= BLOOD_MAX) || (superCue && cur == 0);
     if (bloodShot) {                                     /* VAMPIRO: SEDE DE SANGUE */
         b[0].vx *= 1.5f; b[0].vy *= 1.5f;
         if (abilKind == AB_NONE) abilKind = AB_SUGAR;    /* a bola alvo curva suave para a cacapa */
         abilFx = 36; fxX = hitX; fxY = hitY;
-        setmsg("SEDE DE SANGUE! TACADA MAIS FORTE");
+        setmsg(superCue && cur == 0 ? "TACO SUPER SECRETO!" : "SEDE DE SANGUE! TACADA MAIS FORTE");
     }
     if (hk && abilKind == AB_NONE) abilKind = AB_SUGAR;   /* HACK: depois da batida a bola alvo ainda curva para a cacapa (tacada certeira) */
     if (abilArm && curAb() != AB_NONE) {                 /* habilidade do taco de personagem */
@@ -2902,7 +2917,7 @@ static void endTurn(int foul, int ownPocket)
         foul = 0; forgiven = 1;                          /* se encacapou uma bola sua, ainda joga de novo */
         if (!b[0].in) {
             int tries;
-            b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADX; b[0].y = TCY;
+            b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADB; b[0].y = TCY;
             b[0].vx = b[0].vy = 0; b[0].z = b[0].vz = 0;
             for (tries = 0; tries < 500 && !validPlace(b[0].x, b[0].y); tries++) {
                 b[0].x = TX0 + R + (rnd() % (int)(TX1 - TX0 - 2 * R));
@@ -2914,7 +2929,7 @@ static void endTurn(int foul, int ownPocket)
     abilForgive = 0;
     if (foul) {
         SFX(SFX_FOUL, 80);
-        if (!b[0].in) { b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADX; b[0].y = TCY; }
+        if (!b[0].in) { b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADB; b[0].y = TCY; }
         b[0].vx = b[0].vy = 0; b[0].z = b[0].vz = 0;
         cur = 1 - cur;
         state = S_PLACE;
@@ -3302,7 +3317,7 @@ static void resolvePI(void)
     overNote[0] = 0; piFirst = 0;
     suicide = pocketed[0];
     if (suicide && FORGIVE_ON(abilForgive)) {            /* PRESENTE / NOVA VIDA: salva do suicidio e devolve a branca a saida */
-        respot(0, HEADX, TCY); pocketed[0] = 0; saved = 1; suicide = 0;
+        respot(0, HEADB, TCY); pocketed[0] = 0; saved = 1; suicide = 0;
     }
     foul = suicide || firstHit < 0 || (!brk && ballGroup(firstHit) != grp[cur]);
     if (saved || (foul && FORGIVE_ON(abilForgive))) { foul = 0; abilForgive = 2; }       /* PRESENTE: perdoa a falta */
@@ -3316,7 +3331,7 @@ static void resolvePI(void)
     }
     if (mine == 0 || theirs == 0) { endGame(theirs == 0 ? 1 - cur : cur); return; }
     if (foul) {
-        if (suicide) respot(0, HEADX, TCY);              /* a branca volta da saida: nao pode ser colocada onde quiser */
+        if (suicide) respot(0, HEADB, TCY);              /* a branca volta da saida: nao pode ser colocada onde quiser */
         cur = 1 - cur;
         botTimer = 0; botPlanned = 0;
         b[0].vx = b[0].vy = 0;
@@ -3362,7 +3377,7 @@ static void resolveTrain(void)
         return;
     }
     if (sc) {                                            /* branca na cacapa: bola na mao */
-        b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADX; b[0].y = TCY;
+        b[0].in = 1; fallT[0] = 0; b[0].x = (gmode == GM_BR) ? TCX : HEADB; b[0].y = TCY;
         b[0].vx = b[0].vy = 0; b[0].z = b[0].vz = 0; pocketed[0] = 0;
         state = S_PLACE;
         setmsg("BRANCA NA CACAPA - BOLA NA MAO");
@@ -5567,7 +5582,7 @@ static void drawGuide(void)
 {
     float dx = cosf(ang), dy = sinf(ang), cx = b[0].x, cy = b[0].y;
     float gs = cueGuideScale(curCue());
-    int sn = (curCue() == CUE_SNIPER || hackOn);
+    int sn = (curCue() == CUE_SNIPER || hackOn || (superCue && cur == 0));
     int lg = sn ? 70 : 255;                                /* sniper: laser vermelho */
     int seg, maxSeg = sn ? 4 : (CUES[curCue()].aim >= 100 ? 2 : 1);   /* MIRA LONGA: 1 rebote | SNIPER: 3 */
     int gr = 255, gg = lg, gb = lg, gsel = gdSel[optWho()];           /* cor escolhida da linha guia */
@@ -8738,9 +8753,46 @@ static void drawNameScreen(void)
 enum { OP_SND, OP_MUS, OP_VOL, OP_FX, OP_TIPS, OP_CAM, OP_CRED, NOP };
 static int optSel;
 
+static int pwDig[4], pwPos;
+static const char *pwMsg = "";
+static void pwInput(u32 pr)
+{
+    int k, code;
+    if (pr & PAD_LEFT)  pwPos = (pwPos + 3) % 4;
+    if (pr & PAD_RIGHT) pwPos = (pwPos + 1) % 4;
+    if (pr & PAD_UP)    pwDig[pwPos] = (pwDig[pwPos] + 1) % 10;
+    if (pr & PAD_DOWN)  pwDig[pwPos] = (pwDig[pwPos] + 9) % 10;
+    if (pr & (PAD_CIRCLE | PAD_START)) { pScr = 0; return; }
+    if (!(pr & PAD_CROSS)) return;
+    code = pwDig[0] * 1000 + pwDig[1] * 100 + pwDig[2] * 10 + pwDig[3];
+    if (code == 7777) { cheatInf = 1; shCoins = 999999; shopSave(); pwMsg = "DINHEIRO INFINITO LIGADO!"; }
+    else if (code == 2580) {
+        for (k = 0; k < SH_CATS; k++) shOwn[k] = (int)((1u << SH_N[k]) - 1u);
+        rareOwn = (1 << NRARE) - 1; shopSave(); pwMsg = "TUDO DA LOJA LIBERADO!";
+    }
+    else if (code == 1308) { superCue = !superCue; pwMsg = superCue ? "TACO SUPER SECRETO LIGADO!" : "TACO SUPER SECRETO DESLIGADO"; }
+    else pwMsg = "SENHA ERRADA";
+}
+static void pwDraw(void)
+{
+    char d[2] = { 0, 0 };
+    int i;
+    uiTitle("SENHAS");
+    panel(150, 100, 490, 330);
+    for (i = 0; i < 4; i++) {
+        d[0] = (char)('0' + pwDig[i]);
+        cham(190.0f + i * 70.0f, 160, 240.0f + i * 70.0f, 220, 6.0f, i == pwPos ? COL(160,110,20) : COL(40,36,70));
+        textCF(215.0f + i * 70.0f, 178.0f, 0.7f, COL(255,255,255), d, 44.0f);
+    }
+    textCF(320.0f, 250.0f, 0.34f, COL(255,215,60), pwMsg, 320.0f);
+    textCF(320.0f, 292.0f, 0.28f, COL(190,200,215), "DIRECIONAL, X: CONFIRMAR, O: VOLTAR", 320.0f);
+}
+
 static void optInput(u32 pr)
 {
     int d = ((pr & PAD_RIGHT) ? 1 : 0) - ((pr & PAD_LEFT) ? 1 : 0), tog = d || (pr & PAD_CROSS);
+    if (pScr == 3) { pwInput(pr); return; }
+    if (pr & PAD_SQUARE) { pScr = 3; pwPos = 0; pwMsg = ""; return; }
     if (pr & PAD_UP)   optSel = (optSel + NOP - 1) % NOP;
     if (pr & PAD_DOWN) optSel = (optSel + 1) % NOP;
     if (pr & (PAD_CIRCLE | PAD_START)) { state = S_MENU; return; }
@@ -8775,10 +8827,11 @@ static void drawOptionsScreen(void)
                                    "VOLUME DAS MUSICAS (OS EFEITOS NAO MUDAM)", "ANIMACOES DAS MESAS E BRILHO DA MIRA",
                                    "BARRA DE TECLAS E DICAS NA MIRA", "VISAO: 3D (PERSPECTIVA), NORMAL (DE CIMA) OU 1A PESSOA", "CRIADOR E VERSAO DO JOGO" };
     static const float OY0[NOP] = { 74, 102, 130, 182, 207, 232, 278 };
-    static const int fk[4] = { 6, 7, 0, 1 };
-    static const char *const fl[4] = { "ESCOLHER", "MUDAR", "OK", "VOLTAR" };
+    static const int fk[5] = { 6, 7, 0, 1, 3 };
+    static const char *const fl[5] = { "ESCOLHER", "MUDAR", "OK", "VOLTAR", "SENHAS" };
     char buf[32];
     int i;
+    if (pScr == 3) { pwDraw(); return; }
     uiTitle("OPCOES");
     panel(70, 46, 570, 306);
     uiSection(94, 548, 54, COL(120,200,255), "AUDIO");
@@ -8816,7 +8869,7 @@ static void drawOptionsScreen(void)
     textC(346, 0.32f, COL(150,220,255), DS[optSel]);
     if (optSel == OP_SND && !musicReady())            textC(360, 0.28f, COL(255,190,120), musicStatus());
     else if (optSel == OP_MUS || optSel == OP_VOL)    textC(360, 0.28f, COL(255,235,170), musicStatus());
-    uiFoot(4, fk, fl);
+    uiFoot(5, fk, fl);
 }
 
 /* ---------- chaveamento do torneio ---------- */
@@ -9304,6 +9357,7 @@ static void shopClose(void)
 static void shopInput(u32 pr)
 {
     int oc = shCat, os = shSel, n;
+    if (cheatInf) shCoins = 999999;
     if (pScr == 2) { rareInput(pr); return; }
     if (pr & PAD_SQUARE) { pScr = 2; rareSel = 0; return; }
     if (pr & (PAD_LEFT | PAD_L1))  { shCat = (shCat + SH_CATS - 1) % SH_CATS; shSel = shEq[shCat]; }
@@ -9329,9 +9383,8 @@ static void shopInput(u32 pr)
 static void drawShopScreen(void)
 {
     if (pScr == 2) { rareDraw(); return; }
-    textFit(400, 46, 0.26f, COL(150,225,170), "QUADRADO: ITENS DO PERSONAGEM", 230.0f);
-    static const int fk[4] = { 6, 7, 0, 1 };
-    static const char *const fl[4] = { "ITEM", "ABA", "COMPRAR / USAR", "VOLTAR" };
+    static const int fk[5] = { 6, 7, 0, 1, 3 };
+    static const char *const fl[5] = { "ITEM", "ABA", "USAR", "VOLTAR", "PERSONAGEM" };
     char buf[48];
     int i, n = SH_N[shCat];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f);
@@ -9424,7 +9477,7 @@ static void drawShopScreen(void)
     pfxDraw();
     textC(366, 0.32f, COL(150,220,255), cur_it->desc);
     if (shNote > 0) { shNote--; textC(386, 0.4f, COL(255,230,60), shNoteTxt); }
-    uiFoot(4, fk, fl);
+    uiFoot(5, fk, fl);
 }
 
 /* ---------- menu inicial no estilo 8 Ball Pool: barra no topo, cartoes coloridos, mesa embaixo ---------- */
@@ -9724,6 +9777,68 @@ static void uiFoot2(int n1, const int *k1, const char *const *l1, int n2, const 
     rect(0, 398, 640, 399, CA(255, 205, 60, 0x44));
     uiFootRow(401, 404, n1, k1, l1);
     uiFootRow(425, 428, n2, k2, l2);
+}
+
+static int temBolas(void) { return gmode == GM_8BALL || gmode == GM_MINI || gmode == GM_BR || gmode == GM_PARIMPAR; }
+static int tChooser(void)                      /* quem decide agora (0 ou 1) */
+{
+    if (toss < 3) return 0;
+    if (toss == 3) return tWin;
+    return (toss == 4 ? tSideDone : tBallDone) ? 1 - tWin : tWin;
+}
+static void tossFim(void)
+{
+    int i;
+    toss = 0; cur = tWin; lastCur = cur; turnReset = 1; turnCur = -1; botTimer = 0; botPlanned = 0;
+    if (brkRight) for (i = 0; i < 16; i++) if (b[i].in) b[i].x = TX0 + TX1 - b[i].x;
+    ang = 0; autoAim();
+    { char m[48]; sprintf(m, "%s COMECA", pname(cur)); setmsg(m); }
+}
+static void tossInput(u32 pr)
+{
+    int bot = mode == 0 && tChooser() == 1;
+    if (toss > 3 && bot) { if (++botTimer < 60) return; tSel = rnd() & 1; pr = PAD_CROSS; }
+    else if (toss == 3 && bot) { if (++botTimer < 60) return; tSel = temBolas() ? (rnd() & 1) : 0; pr = PAD_CROSS; }
+    if (pr & (PAD_LEFT | PAD_RIGHT)) tSel ^= 1;
+    if (!(pr & PAD_CROSS)) return;
+    botTimer = 0;
+    if (toss == 1) { duo = tSel; toss = 2; }
+    else if (toss == 2) {
+        tWin = (int)(rnd() & 1) == tSel ? 0 : 1;      /* jogador 1 chama; acertou, ganha */
+        tFirst = tSel;
+        toss = temBolas() ? 3 : 4; tSideDone = tBallDone = 0;
+    }
+    else if (toss == 3) {                             /* o vencedor fica com uma escolha, o outro com a outra */
+        if (tSel == 0) { tSideDone = 0; tBallDone = 1; toss = 4; }
+        else           { tBallDone = 0; tSideDone = 1; toss = 5; }
+    }
+    else if (toss == 4) {
+        brkRight = tSel;
+        if (temBolas() && tBallDone) toss = 5; else { tossFim(); return; }
+    }
+    else {
+        int who = tChooser();
+        grp[who] = tSel; grp[1 - who] = 1 - tSel;
+        if (tSideDone) toss = 4; else { tossFim(); return; }
+    }
+    tSel = 0;
+}
+static void tossDraw(void)
+{
+    static const char *const T[5] = { "FORMATO DA PARTIDA", "JOGADOR 1: CARA OU COROA?", "O QUE VOCE QUER ESCOLHER?", "DE QUE LADO SAI?", "QUAL GRUPO DE BOLAS?" };
+    static const char *const O[5][2] = { { "1 X 1", "2 X 2" }, { "CARA", "COROA" }, { "LADO", "BOLA" }, { "ESQUERDA", "DIREITA" }, { "GRUPO 1", "GRUPO 2" } };
+    char buf[64];
+    int i;
+    panel(90, 140, 550, 310);
+    textCF(320.0f, 156.0f, 0.42f, COL(255,215,60), T[toss - 1], 430.0f);
+    if (toss > 2) { sprintf(buf, "%s GANHOU O SORTEIO - VEZ DE %s", pname(tWin), pname(tChooser())); textCF(320.0f, 188.0f, 0.3f, COL(150,220,255), buf, 430.0f); }
+    for (i = 0; i < 2; i++) {
+        const char *o = O[toss - 1][i];
+        if (toss == 5) o = gmode == GM_PARIMPAR ? (i ? "IMPARES" : "PARES") : (gmode == GM_BR ? (i ? "COR 2" : "COR 1") : (i ? "LISTRADAS" : "LISAS"));
+        cham(120.0f + i * 210.0f, 220, 310.0f + i * 210.0f, 262, 6.0f, tSel == i ? COL(160,110,20) : COL(40,36,70));
+        textCF(215.0f + i * 210.0f, 232.0f, 0.38f, COL(255,255,255), o, 170.0f);
+    }
+    textCF(320.0f, 282.0f, 0.28f, COL(190,200,215), "ESQUERDA / DIREITA E X", 430.0f);
 }
 
 static void drawPause(void)
@@ -10327,6 +10442,7 @@ static void drawScene(void)
         textC(14, 0.32f, COL(190,220,255), tb);
     }
     if (state == S_REWIND) drawRewind();
+    if (toss && state == S_AIM) tossDraw();
     if (paused) drawPause();
 }
 
@@ -10753,7 +10869,7 @@ int main(int argc, char *argv[])
         if (state == S_MENU || state == S_OVER || state == S_VS || state == S_REPLAY || state == S_CREDITS || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) in = p0 | p1;
         else if (mode == 1) in = p0 | p1;
         else in = (cur == 0) ? p0 : 0;
-        if (paused) in = p0 | p1;
+        if (paused || toss) in = p0 | p1;
         else if (state == S_AIM || state == S_ROLL || state == S_PLACE || state == S_TAKE || state == S_STRIKE)
             in |= p0 & PAD_START;
         {   /* ANALOGICO: o direcional continua valendo. Stick esquerdo = mira / mover a bola / menus; direito = efeito */
@@ -10808,7 +10924,13 @@ int main(int argc, char *argv[])
         if (state == S_OVER) overT++;
         if (state == S_MENU || state == S_CREDITS || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) menuUpdate();
 
-        if (paused) pauseInput(pressed);
+        if (duo && !toss && (state == S_AIM || state == S_PLACE) && cur != lastCur) {     /* 2x2: reveza a dupla */
+            char m[48];
+            member[lastCur] ^= 1; lastCur = cur;
+            sprintf(m, "VEZ DE %s", pname(cur)); setmsg(m);
+        }
+        if (toss && state == S_AIM) tossInput(pressed);
+        else if (paused) pauseInput(pressed);
         else if ((pressed & PAD_START) && (state == S_AIM || state == S_ROLL || state == S_PLACE ||
                                            state == S_TAKE || state == S_STRIKE)) pauseOpen();
         else switch (state) {
@@ -11029,7 +11151,7 @@ int main(int argc, char *argv[])
             } else {
                 if (++botTimer > 40) {
                     int tries;
-                    b[0].x = HEADX; b[0].y = TCY;
+                    b[0].x = HEADB; b[0].y = TCY;
                     for (tries = 0; tries < 500 && !validPlace(b[0].x, b[0].y); tries++) {
                         b[0].x = TX0 + R + (rnd() % (int)(TX1 - TX0 - 2*R));
                         b[0].y = TY0 + R + (rnd() % (int)(TY1 - TY0 - 2*R));
@@ -11081,7 +11203,7 @@ int main(int argc, char *argv[])
         {
             int inTurn = (state == S_AIM || state == S_PLACE || state == S_TAKE || state == S_CUES) && !isBot();   /* torneio: o relogio so corre nas jogadas do jogador */
             if (!(timeSel && (mode == 1 || tourney))) { turnReset = 1; turnT = -1; }
-            else if (!inTurn) turnReset = 1;
+            else if (!inTurn || toss) turnReset = 1;
             else {
                 if (turnReset || cur != turnCur) { turnT = TIME_SEC[timeSel] * 60; turnCur = cur; turnReset = 0; }
                 if (!paused && --turnT <= 0) {
