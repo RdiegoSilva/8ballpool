@@ -277,7 +277,8 @@ typedef struct {
     u8 tip[3], wood[3], butt[3], inlay[3], wrap[3];
     int fx;                               /* animacao: 0 nenhuma, 1 brilho, 2 arco-iris, 3 faiscas */
 } CueDef;
-#define NCUES 32
+#define NCUES 33
+#define CUE_SECRETO 32
 #define CUE_SNIPER 5
 static CueDef CUES[NCUES] = {
     { "CLASSICO",   55,  30,  60,  60, { 58,104,172}, {228,192,130}, { 94, 48, 22}, {208,168, 72}, { 30, 24, 24} },
@@ -324,6 +325,8 @@ static CueDef CUES[NCUES] = {
     { "PA",         100, 90, 60, 100, {150,255,170}, {128, 88, 50}, { 96, 64, 36}, {176,184,192}, { 60, 70, 64}, 17 },
     /* CASSETETE (Policial, lendario): azul-marinho com detalhe dourado e a sirene vermelha/azul piscando na ponta */
     { "CASSETETE",  95, 80, 90, 95, { 70,140,255}, { 26, 40, 92}, { 16, 22, 52}, {255,205, 50}, {220, 40, 52}, 18 },
+    /* SECRETO (senha 1308): ouro e roxo com energia arco-iris */
+    { "SECRETO",   100,100,100,100, {255,255,255}, {255,200, 40}, { 60, 10,100}, {255,240,150}, {120,  0,200}, 9 },
 };
 
 /* habilidade de cada taco (0 = nenhuma). Taco de personagem: GELO-Pinguim, PISTOLEIRO-Cowboy, VAMPIRO-Vampiro,
@@ -336,16 +339,16 @@ static const int CUE_AB[NCUES] = { [6] = AB_FOGO, [7] = AB_CONGELAR, [10] = AB_C
 #define GAME_AUTHOR  "DIEGO REIS"
 
 /* dificuldade do BOT: facil / medio / dificil */
-#define NLEVELS 5
+#define NLEVELS 6
 static int botLevel = 1, menuT;
 static int sndOn = 1, musOn = 1, volLvl = 8, fxOn = 1, tipsOn = 1;   /* opcoes do menu de pausa */
 static int sfxMute;                                                    /* > 0 durante simulacoes (HACK): sem som */
 #define SFX(id, v) do { if (sndOn && !sfxMute) sfxPlay((id), (v)); } while (0)   /* efeito sonoro (opcao SOM) */
-static const char  *LVL_NAME[NLEVELS]  = { "FACIL", "MEDIO", "DIFICIL", "PROFISSIONAL", "MESTRE" };
-static const float  BOT_ERR[NLEVELS]   = { 0.075f, 0.02f, 0.004f, 0.0006f, 0.0006f };  /* erro de mira (rad) */
-static const float  BOT_POWV[NLEVELS]  = { 0.20f, 0.06f, 0.0f, 0.0f, 0.0f };        /* erro de forca */
-static const int    BOT_MISS[NLEVELS]  = { 30, 0, 0, 0, 0 };                      /* % de jogadas ruins */
-static const int    BOT_DELAY[NLEVELS] = { 75, 40, 22, 12, 12 };                   /* tempo para pensar */
+static const char  *LVL_NAME[NLEVELS]  = { "FACIL", "MEDIO", "DIFICIL", "PROFISSIONAL", "MESTRE", "LENDARIO" };
+static const float  BOT_ERR[NLEVELS]   = { 0.075f, 0.02f, 0.004f, 0.0006f, 0.0006f, 0.0f };  /* erro de mira (rad) */
+static const float  BOT_POWV[NLEVELS]  = { 0.20f, 0.06f, 0.0f, 0.0f, 0.0f, 0.0f };        /* erro de forca */
+static const int    BOT_MISS[NLEVELS]  = { 30, 0, 0, 0, 0, 0 };                      /* % de jogadas ruins */
+static const int    BOT_DELAY[NLEVELS] = { 75, 40, 22, 12, 12, 6 };                   /* tempo para pensar */
 
 static unsigned int rs = 2463534242u;
 static unsigned int rnd(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return rs; }
@@ -2019,7 +2022,7 @@ static void setmsg(const char *s) { strncpy(msg, s, 63); msg[63] = 0; msgTimer =
 static int isBot(void) { return mode == 0 && cur == 1; }
 static const char *pname1(int pl);
 /* 2x2 e cara ou coroa. toss: 0 nada, 1 formato, 2 cara/coroa, 3 lado ou bola, 4 lado, 5 bola */
-static int toss, tSel, tWin, tFirst, tBallDone, tSideDone, duo, member[2], lastCur, brkRight;
+static int duoSel, tAnim, toss, tSel, tWin, tFirst, tBallDone, tSideDone, duo, member[2], lastCur, brkRight;
 #define HEADB (brkRight ? TX0 + TX1 - HEADX : HEADX)
 static const char *pname(int pl)
 {
@@ -2030,13 +2033,13 @@ static const char *pname(int pl)
 }
 static const char *pname1(int pl) { return (pl == 1 && mode == 0) ? (tourney ? tName[tOpp] : "BOT") : pnames[pl]; }
 static int botCue;                                       /* MESTRE: taco que o bot escolheu para esta tacada */
-static int botMaster(void) { return mode == 0 && cur == 1 && botLevel == 4 && abilOn && !onlyClassic; }   /* dificuldade MESTRE: o bot usa tacos e poderes */
+static int botMaster(void) { return mode == 0 && cur == 1 && botLevel >= 4 && abilOn && !onlyClassic; }   /* dificuldade MESTRE: o bot usa tacos e poderes */
 /* MESTRE: na tacada da bola 8 e preciso escolher (cantar) a cacapa; a bola 8 cair em outra cacapa e derrota */
 static int callPk = -1, callManual = 0, callAnn = 0, callShotPk = -1, pk8 = -1;   /* cacapa escolhida, se o jogador mexeu, aviso ja dado, cacapa cantada na tacada, cacapa onde a 8 caiu */
 static const char *const PK_NAME[6] = { "CIMA ESQUERDA", "CIMA MEIO", "CIMA DIREITA", "BAIXO ESQUERDA", "BAIXO MEIO", "BAIXO DIREITA" };
 static int eightCall(void)       /* esta e a tacada da bola 8 numa partida contra o BOT MESTRE? */
 {
-    return mode == 0 && botLevel == 4 && gmode != GM_BR && gmode != GM_PARIMPAR && grp[cur] >= 0 && b[8].in && countGroup(grp[cur]) == 0;
+    return mode == 0 && botLevel >= 4 && gmode != GM_BR && gmode != GM_PARIMPAR && grp[cur] >= 0 && b[8].in && countGroup(grp[cur]) == 0;
 }
 static int eightBestPocket(void) /* cacapa mais alinhada com a linha branca -> 8 (padrao, ate o jogador escolher outra) */
 {
@@ -2179,8 +2182,8 @@ static void newGame(int m)
     turnReset = 1; turnCur = -1;
     repKeepN = 0;                                        /* partida nova: nenhum replay guardado */
     brkRight = 0; member[0] = member[1] = 0; lastCur = 0;
-    if (training || tourney) duo = 0;
-    toss = training ? 0 : (tourney ? 2 : 1); tSel = 0;
+    duo = (training || tourney) ? 0 : duoSel;
+    toss = training ? 0 : 2; tSel = 0; tAnim = 0;
     sprintf(buf, gmode == GM_BR ? "%s COMECA" : "%s - QUEBRA", pname(0));
     setmsg(buf);
     autoAim();                                           /* ja comeca mirando numa bola sua (no meio), nao no angulo 0 */
@@ -2405,12 +2408,12 @@ static void shoot(float p)
     if (abilCD[cur] > 0) abilCD[cur]--;
     abilKind = AB_NONE; abilT = 0; fricMul = 1.0f; pockMul = 1.0f; abilForgive = 0; hackOn = 0; grinchOn = 0; abilExtra = 0; rastT = -1;
     graveOn = 0; buryBall = 0; buryT = 0; ghostBall = 0;
-    bloodShot = (vampOn(cur) && blood[cur] >= BLOOD_MAX) || (superCue && cur == 0);
+    bloodShot = (vampOn(cur) && blood[cur] >= BLOOD_MAX) || (curCue() == CUE_SECRETO);
     if (bloodShot) {                                     /* VAMPIRO: SEDE DE SANGUE */
         b[0].vx *= 1.5f; b[0].vy *= 1.5f;
         if (abilKind == AB_NONE) abilKind = AB_SUGAR;    /* a bola alvo curva suave para a cacapa */
         abilFx = 36; fxX = hitX; fxY = hitY;
-        setmsg(superCue && cur == 0 ? "TACO SUPER SECRETO!" : "SEDE DE SANGUE! TACADA MAIS FORTE");
+        setmsg(curCue() == CUE_SECRETO ? "TACO SUPER SECRETO!" : "SEDE DE SANGUE! TACADA MAIS FORTE");
     }
     if (hk && abilKind == AB_NONE) abilKind = AB_SUGAR;   /* HACK: depois da batida a bola alvo ainda curva para a cacapa (tacada certeira) */
     if (abilArm && curAb() != AB_NONE) {                 /* habilidade do taco de personagem */
@@ -5582,7 +5585,7 @@ static void drawGuide(void)
 {
     float dx = cosf(ang), dy = sinf(ang), cx = b[0].x, cy = b[0].y;
     float gs = cueGuideScale(curCue());
-    int sn = (curCue() == CUE_SNIPER || hackOn || (superCue && cur == 0));
+    int sn = (curCue() == CUE_SNIPER || hackOn || (curCue() == CUE_SECRETO));
     int lg = sn ? 70 : 255;                                /* sniper: laser vermelho */
     int seg, maxSeg = sn ? 4 : (CUES[curCue()].aim >= 100 ? 2 : 1);   /* MIRA LONGA: 1 rebote | SNIPER: 3 */
     int gr = 255, gg = lg, gb = lg, gsel = gdSel[optWho()];           /* cor escolhida da linha guia */
@@ -5967,6 +5970,15 @@ static void drawCueRaw(float px, float py, float d0, int al, float a, int ci)
 static void drawCue(float px, float py, float d0, int al, float a, int ci)
 {
     drawCueRaw(px, py, d0, al, a, ci);
+    if (ci == CUE_SECRETO) {                      /* energia girando em volta do taco */
+        int k;
+        for (k = 0; k < 14; k++) {
+            float d = d0 + 6.0f + k * 13.0f, w = 5.0f * sinf(menuT * 0.2f + k * 0.9f);
+            float x = px - cosf(a) * d - sinf(a) * w, y = py - sinf(a) * d + cosf(a) * w;
+            discN(x, y, 3.6f, hueCol(menuT * 3.0f + k * 25.0f, 0x38), 8);
+            discN(x, y, 1.4f, CA(255, 255, 255, 0x70), 6);
+        }
+    }
     fpCueOn = 0;
 }
 
@@ -7170,11 +7182,11 @@ static u64 rarCol(int r)
 static const int CHAR_RAR[NCHARS] = { 0, 0, 1, 1, 0, 0, 3, 3, 1, 2, 5, 2, 3, 3, 4, 2, 5, 4, 0 };
 
 /* catalogo: ordem das fichas, por categoria (padrao, paises e depois os tacos de personagem por raridade) */
-static const int CAT[NCUES] = { 0, 1, 2, 3, 4, 5, 8, 9,   13, 19, 20, 21, 22, 23,   7, 12, 26, 27,   11, 10, 6,   16, 18, 25, 29,   14, 15, 28,   24, 31,   30, 17 };
+static const int CAT[NCUES] = { 0, 1, 2, 3, 4, 5, 8, 9,   13, 19, 20, 21, 22, 23,   7, 12, 26, 27,   11, 10, 6,   16, 18, 25, 29,   14, 15, 28,   24, 31,   30, 17,   32 };
 static int catPos(int c) { int i; for (i = 0; i < NCUES; i++) if (CAT[i] == c) return i; return 0; }
-#define NCATT 6                                                       /* abas do catalogo: PADRAO | PAISES | RARO | EPICO | LENDARIO | ULTRA */
-static const int CATT_S[NCATT + 1] = { 0, 8, 14, 21, 28, 30, 32 };      /* 1a ficha (posicao em CAT) de cada aba */
-static const char *CATT_N[NCATT] = { "PADRAO", "PAISES", "RARO", "EPICO", "LENDARIO", "ULTRA" };
+#define NCATT 7                                                       /* abas do catalogo: PADRAO | PAISES | RARO | EPICO | LENDARIO | ULTRA */
+static const int CATT_S[NCATT + 1] = { 0, 8, 14, 21, 28, 30, 32, 33 };      /* 1a ficha (posicao em CAT) de cada aba */
+static const char *CATT_N[NCATT] = { "PADRAO", "PAISES", "RARO", "EPICO", "LENDARIO", "ULTRA", "SECRETO" };
 static int catTab(int pos) { int t, r = 0; for (t = 0; t < NCATT; t++) if (CATT_S[t] <= pos) r = t; return r; }
 
 
@@ -8148,7 +8160,7 @@ static void setupInput(u32 pr)
     }
     if (d == 0) return;
     switch (row) {
-    case SR_OPP:   oppSel = 1 - oppSel; break;
+    case SR_OPP:   { int v2 = (oppSel + 2 * duoSel + (d < 0 ? 3 : 1)) % 4; oppSel = v2 & 1; duoSel = v2 >> 1; } break;
     case SR_LVL:   botLevel = (botLevel + d + NLEVELS) % NLEVELS; break;
     case SR_TIME:  timeSel = (timeSel + d + NTIMES) % NTIMES; break;
     case SR_MODE:  gmode = (gmode + d + NGM) % NGM; break;
@@ -8488,7 +8500,7 @@ static void drawSetupScreen(void)
     static const char *LBL[NSR] = { "ADVERSARIO", "DIFICULDADE", "TEMPO POR JOGADA", "MODO", "MESA",
                                     "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO" };
     static const char *STEPN[NSTEPS] = { "PARTIDA", "PERSONAGENS", "MESA E BOLAS", "BRANCA E GUIA" };
-    static const u8 LC[NLEVELS][3] = { {90,230,110}, {245,215,70}, {240,80,70}, {200,110,255}, {80,220,255} };
+    static const u8 LC[NLEVELS][3] = { {90,230,110}, {245,215,70}, {240,80,70}, {200,110,255}, {80,220,255}, {255,150,30} };
     int v[NSR], n = setRows(v), i;
     const float rh = (setStep == 0) ? 34.0f : 36.0f;             /* linhas com folga: o que sobra de tela fica livre (nada mais embaixo do painel na etapa 1) */
     float ry[NSR + 1], y2, acc = 0.0f;
@@ -8567,7 +8579,7 @@ static void drawSetupScreen(void)
         else if (row == SR_GD && oppSel) text(98, y, 0.5f, tc, "LINHA GUIA (OS DOIS)");
         else                    text(98, y, 0.5f, tc, LBL[row]);
         switch (row) {
-        case SR_OPP:   strcpy(buf, oppSel ? "< JOGADOR 2 >" : "< BOT >"); break;
+        case SR_OPP:   strcpy(buf, duoSel ? (oppSel ? "< 2X2 AMIGOS >" : "< 2X2 VS BOT >") : (oppSel ? "< JOGADOR 2 >" : "< BOT >")); break;
         case SR_LVL:   sprintf(buf, "< %s >", LVL_NAME[botLevel]);
                        vc = COL(LC[botLevel][0], LC[botLevel][1], LC[botLevel][2]); break;
         case SR_TIME:  if (timeSel) sprintf(buf, "< %d SEGUNDOS >", TIME_SEC[timeSel]);
@@ -8643,7 +8655,9 @@ static void drawSetupScreen(void)
         hint = "USA A MESA DO PERSONAGEM DO JOGADOR 1 (VEJA NO CATALOGO DE TACOS)";
     else if (v[setSel] == SR_LVL && botLevel == 3)
         hint = "PROFISSIONAL: MIRA QUASE PERFEITA, RESPONDE NA HORA E NAO PERDOA ERRO";
-    else if (v[setSel] == SR_LVL && botLevel == 4)
+    else if (v[setSel] == SR_LVL && botLevel == 5)
+        hint = "LENDARIO: SEM ERRO DE MIRA, QUASE SEM PENSAR, COM PODERES";
+    else if (v[setSel] == SR_LVL && botLevel >= 4)
         hint = "MESTRE: COMO O PROFISSIONAL, USA TACOS E PODERES, E A BOLA 8 EXIGE ESCOLHER A CACAPA";
     else if (v[setSel] == SR_LVL)
         hint = botLevel == 0 ? "FACIL: ERRA MAIS A MIRA E A FORCA, PENSA DEVAGAR"
@@ -8695,6 +8709,7 @@ static void drawSetupScreen(void)
         else {
             char vs[64];
             sprintf(vs, "%s  VS  %s", pnames[0], oppSel ? pnames[1] : "BOT");
+            if (duoSel && !training && !tourney) strcpy(vs, oppSel ? "JOGADOR 1+3  VS  JOGADOR 2+4" : "JOGADOR 1+3  VS  BOT 1+2");
             textC(y2 + 22.0f, 0.4f, COL(255,215,70), vs);
         }
     }
@@ -8770,7 +8785,7 @@ static void pwInput(u32 pr)
         for (k = 0; k < SH_CATS; k++) shOwn[k] = (int)((1u << SH_N[k]) - 1u);
         rareOwn = (1 << NRARE) - 1; shopSave(); pwMsg = "TUDO DA LOJA LIBERADO!";
     }
-    else if (code == 1308) { superCue = !superCue; pwMsg = superCue ? "TACO SUPER SECRETO LIGADO!" : "TACO SUPER SECRETO DESLIGADO"; }
+    else if (code == 1308) { superCue = 1; pwMsg = "TACO LIBERADO NA ABA SECRETO!"; }
     else pwMsg = "SENHA ERRADA";
 }
 static void pwDraw(void)
@@ -9799,14 +9814,19 @@ static void tossInput(u32 pr)
     int bot = mode == 0 && tChooser() == 1;
     if (toss > 3 && bot) { if (++botTimer < 60) return; tSel = rnd() & 1; pr = PAD_CROSS; }
     else if (toss == 3 && bot) { if (++botTimer < 60) return; tSel = temBolas() ? (rnd() & 1) : 0; pr = PAD_CROSS; }
+    if (tAnim > 0) {                                  /* moeda no ar e resultado */
+        if (++tAnim == 90) SFX(SFX_OK, 80);
+        if (tAnim < 170) return;
+        tAnim = 0; toss = temBolas() ? 3 : 4; tSideDone = tBallDone = 0; tSel = 0;
+        return;
+    }
     if (pr & (PAD_LEFT | PAD_RIGHT)) tSel ^= 1;
     if (!(pr & PAD_CROSS)) return;
     botTimer = 0;
-    if (toss == 1) { duo = tSel; toss = 2; }
-    else if (toss == 2) {
+    if (toss == 2) {
         tWin = (int)(rnd() & 1) == tSel ? 0 : 1;      /* jogador 1 chama; acertou, ganha */
-        tFirst = tSel;
-        toss = temBolas() ? 3 : 4; tSideDone = tBallDone = 0;
+        tFirst = tSel; tAnim = 1; SFX(SFX_CHALK, 80);
+        return;
     }
     else if (toss == 3) {                             /* o vencedor fica com uma escolha, o outro com a outra */
         if (tSel == 0) { tSideDone = 0; tBallDone = 1; toss = 4; }
@@ -9829,7 +9849,25 @@ static void tossDraw(void)
     static const char *const O[5][2] = { { "1 X 1", "2 X 2" }, { "CARA", "COROA" }, { "LADO", "BOLA" }, { "ESQUERDA", "DIREITA" }, { "GRUPO 1", "GRUPO 2" } };
     char buf[64];
     int i;
+    if (tAnim > 0) {
+        int face = tWin == 0 ? tFirst : 1 - tFirst, f = face;
+        float u = tAnim < 90 ? tAnim / 90.0f : 1.0f, y = 250.0f - 120.0f * sinf(u * 3.14159f);
+        float c = tAnim < 90 ? cosf(u * 3.14159f * 12.0f) : 1.0f, rx = 46.0f * fabsf(c) + 2.0f;
+        if (c < 0.0f) f = 1 - face;
+        panel(90, 80, 550, 360);
+        ell(320.0f, 305.0f, 46.0f - (250.0f - y) * 0.2f, 7.0f, CA(0, 0, 0, 0x40));
+        ell(320.0f, y + 4.0f, rx, 46.0f, COL(150, 100, 20));
+        ell(320.0f, y, rx, 46.0f, COL(255, 205, 60));
+        ell(320.0f, y, rx * 0.78f, 36.0f, f ? COL(200, 150, 40) : COL(255, 232, 130));
+        if (rx > 24.0f) textCF(320.0f, y - 10.0f, 0.5f, COL(90, 55, 5), f ? "COROA" : "CARA", rx * 1.5f);
+        if (tAnim >= 90) {
+            sprintf(buf, "DEU %s! %s GANHOU", face ? "COROA" : "CARA", pname(tWin));
+            textCF(320.0f, 325.0f, 0.42f, COL(255,255,255), buf, 430.0f);
+        }
+        return;
+    }
     panel(90, 140, 550, 310);
+    if (duo) textCF(320.0f, 118.0f, 0.34f, COL(255,255,255), mode == 0 ? "TIME 1: JOGADOR 1+3   X   TIME 2: BOT 1+2" : "TIME 1: JOGADOR 1+3   X   TIME 2: JOGADOR 2+4", 450.0f);
     textCF(320.0f, 156.0f, 0.42f, COL(255,215,60), T[toss - 1], 430.0f);
     if (toss > 2) { sprintf(buf, "%s GANHOU O SORTEIO - VEZ DE %s", pname(tWin), pname(tChooser())); textCF(320.0f, 188.0f, 0.3f, COL(150,220,255), buf, 430.0f); }
     for (i = 0; i < 2; i++) {
@@ -11085,6 +11123,7 @@ int main(int argc, char *argv[])
             }
             if (pressed & PAD_CROSS) {
                 char tb[48];
+                if (cueMenuSel == CUE_SECRETO && !superCue) { setmsg("BLOQUEADO: USE A SENHA"); break; }
                 cueSel[cur] = cueMenuSel;
                 sprintf(tb, "TACO: %s", CUES[cueMenuSel].name);
                 setmsg(tb);

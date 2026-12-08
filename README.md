@@ -5,11 +5,14 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
-## Senhas (novo)
-**OPCOES > QUADRADO**: 7777 dinheiro infinito, 2580 libera tudo da LOJA, 1308 liga/desliga o taco super secreto (so jogador/dupla 1).
+## Nivel LENDARIO (novo)
+Sexta dificuldade do BOT: sem erro de mira.
+
+Senhas (novo)
+**OPCOES > QUADRADO**: 7777 dinheiro infinito, 2580 libera tudo da LOJA, 1308 libera o taco na aba SECRETO.
 
 Cara ou coroa, lado da saida e 2x2 (novo)
-Antes da partida: formato (1x1 ou 2x2), cara ou coroa, e o vencedor escolhe LADO ou BOLA (o outro fica com a outra). O vencedor do sorteio sai. No torneio nao ha 2x2; no treino nao ha sorteio.
+Antes da partida: cara ou coroa com moeda animada (o 2x2 e escolhido na linha ADVERSARIO), e o vencedor escolhe LADO ou BOLA (o outro fica com a outra). O vencedor do sorteio sai. No torneio nao ha 2x2; no treino nao ha sorteio.
 
 Estatisticas, itens raros e perfil salvo (novo)
 - **TRIANGULO** no menu principal: partidas, vitorias, derrotas, maior sequencia, torneios e 8 conquistas (conta o jogador 1; treino nao conta)
