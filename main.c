@@ -9260,11 +9260,11 @@ static void drawShopScreen(void)
 }
 
 /* ---------- menu inicial no estilo 8 Ball Pool: barra no topo, cartoes coloridos, mesa embaixo ---------- */
-static const int MENU_ORD[6] = { 1, 2, 3, 4, 5, 0 };      /* ordem dos cartoes da esquerda p/ direita (indices dos itens) */
+static const int MENU_ORD[7] = { 1, 2, 6, 3, 4, 5, 0 };      /* ordem dos cartoes da esquerda p/ direita (indices dos itens) */
 static int menuSlot(int sel)
 {
     int k;
-    for (k = 0; k < 6; k++) if (MENU_ORD[k] == sel) return k;
+    for (k = 0; k < 7; k++) if (MENU_ORD[k] == sel) return k;
     return 0;
 }
 
@@ -9310,15 +9310,16 @@ static void drawMenuTop(void)                                        /* barra do
 
 static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
 {
-    static const unsigned char CARD_C[6][6] = {        /* cor do topo (r,g,b) e da base (r,g,b) de cada item */
+    static const unsigned char CARD_C[7][6] = {        /* cor do topo (r,g,b) e da base (r,g,b) de cada item */
         {74, 104, 200, 40, 62, 142},                   /* 0 modo treino: azul */
         {92, 206, 60, 40, 140, 34},                    /* 1 jogar: verde */
         {150, 84, 226, 84, 44, 160},                   /* 2 torneio: roxo */
         {40, 196, 196, 18, 120, 134},                  /* 3 player: azul-petroleo */
         {255, 176, 40, 222, 108, 12},                  /* 4 loja: laranja */
-        {112, 126, 150, 62, 72, 94} };                 /* 5 opcoes: cinza-azulado */
-    static const char *L1[6] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES" };
-    static const char *L2[6] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS" };
+        {112, 126, 150, 62, 72, 94},
+        {240, 90, 160, 168, 36, 100} };                /* 6 personagem: rosa */                 /* 5 opcoes: cinza-azulado */
+    static const char *L1[7] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES", "CRIAR" };
+    static const char *L2[6] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "BONECO" };
     const unsigned char *c = CARD_C[it];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
     int k, nb = 6;
@@ -9333,7 +9334,10 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     }
     rect(x + 3, y + 3, x + w - 3, y + 3 + h * 0.22f, CA(255, 255, 255, 0x16));                   /* brilho no topo */
     frameR(x + 7, y + 7, x + w - 7, y + h - 7, 1.0f, CA(255, 255, 255, 0x30));                   /* moldura interna */
-    menuIcon(it, cx, y + h * 0.32f, sel ? 1.5f : 1.3f, 1);
+    if (it == 6) {                                                                              /* icone: bonequinho */
+        discN(cx, y + h * 0.24f, sel ? 11.0f : 10.0f, COL(255, 214, 70), 16);
+        cham(cx - 15.0f, y + h * 0.35f, cx + 15.0f, y + h * 0.50f, 7.0f, COL(255, 214, 70));
+    } else menuIcon(it, cx, y + h * 0.32f, sel ? 1.5f : 1.3f, 1);
     y1 = y + h * 0.58f;
     textCF(cx + 1.5f, y1 + 2.0f, 0.46f, CA(0, 0, 0, 0x70), L1[it], w - 14.0f);
     textCF(cx, y1, 0.46f, COL(255, 255, 255), L1[it], w - 14.0f);
@@ -9342,13 +9346,14 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
 
 static void drawMenuScreen(void)
 {
-    static const char *ITEM[6] = { "MODO TREINO", "JOGAR", "TORNEIO", "PLAYER DE MUSICAS", "LOJA", "OPCOES" };
-    static const char *DESC[6] = { "JOGUE SOZINHO NA MESA, SEM ADVERSARIO, TEMPO OU FALTAS",
+    static const char *ITEM[7] = { "MODO TREINO", "JOGAR", "TORNEIO", "PLAYER DE MUSICAS", "LOJA", "OPCOES", "CRIAR PERSONAGEM" };
+    static const char *DESC[7] = { "JOGUE SOZINHO NA MESA, SEM ADVERSARIO, TEMPO OU FALTAS",
                                    "BOLA 8, BRASILEIRA, MINI, SUBITA, CORRIDA E DUELO",
                                    "MATA-MATA COM 8 JOGADORES - SO TACO CLASSICO",
                                    "OUCA AS MUSICAS DO SEU PEN DRIVE",
                                    "GASTE SUAS MOEDAS: GIZ, BOLAS, RASTROS, EFEITOS E MOLDURAS",
-                                   "SOM, MUSICA, VOLUME, EFEITOS E CREDITOS" };
+                                   "SOM, MUSICA, VOLUME, EFEITOS E CREDITOS",
+                                   "MONTE O SEU BONECO: CHAPEU, ROUPA, CALCAO, SAPATO E CORES" };
     char buf[48];
     float s1 = sinf(menuT * 0.05f), s2 = sinf(menuT * 0.05f + 2.1f);
 
@@ -9380,6 +9385,8 @@ static void drawMenuScreen(void)
         return;
     }
 
+    if (state == S_MENU && csEd) { uiTitle("MEU BONECO"); edDraw(); return; }
+
     drawMenuTop();
 
     /* logo */
@@ -9408,25 +9415,26 @@ static void drawMenuScreen(void)
 
     /* cartoes dos modos + caixa de informacoes */
     {
-        static const char *BUL[6][3] = {
+        static const char *BUL[7][3] = {
             { "A AVENTURA CHEGA EM BREVE", "PERSONAGENS, MESAS E TACOS", "UMA CAMPANHA CONTRA RIVAIS" },
             { "CONTRA O BOT OU UM AMIGO", "6 MODOS DE JOGO", "18 PERSONAGENS, 28 MESAS" },
             { "MATA-MATA COM 8 JOGADORES", "QUARTAS, SEMI E FINAL", "PERDEU, ESTA FORA!" },
             { "MP3 E WAV DO PEN DRIVE", "ORDEM ALEATORIA", "" },
             { "GIZ, BOLAS E RASTROS", "EFEITOS DE CACAPA", "TITULOS E MOLDURAS" },
-            { "SOM, MUSICA E VOLUME", "EFEITOS E DICAS NA TELA", "CREDITOS DO JOGO" } };
+            { "SOM, MUSICA E VOLUME", "EFEITOS E DICAS NA TELA", "CREDITOS DO JOGO" },
+            { "CHAPEUS E ROUPAS", "ACESSORIOS", "10 CORES" } };
         static const int fk[2] = { 7, 0 };
         static const char *const fl[2] = { "ESCOLHER", "CONFIRMAR" };
         char mb[160];
         int sl, q;
-        const float CW = 94.0f, CG = 10.0f, CY = 138.0f, CH = 122.0f;
+        const float CW = 80.0f, CG = 8.0f, CY = 138.0f, CH = 122.0f;
 
-        for (sl = 0; sl < 6; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
+        for (sl = 0; sl < 7; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
             int it = MENU_ORD[sl];
-            if (it != menuSel) drawMenuCard(it, 13.0f + sl * (CW + CG), CY, CW, CH, 0);
+            if (it != menuSel) drawMenuCard(it, 16.0f + sl * (CW + CG), CY, CW, CH, 0);
         }
         sl = menuSlot(menuSel);
-        drawMenuCard(menuSel, 13.0f + sl * (CW + CG) - 4.0f, CY - 10.0f, CW + 8.0f, CH + 14.0f, 1);
+        drawMenuCard(menuSel, 16.0f + sl * (CW + CG) - 4.0f, CY - 10.0f, CW + 8.0f, CH + 14.0f, 1);
 
         panel(36, 292, 604, 352);
         textCF(320.0f, 298.0f, 0.46f, COL(255, 215 + (int)(30 * s1), 70), ITEM[menuSel], 540.0f);
@@ -10635,14 +10643,16 @@ int main(int argc, char *argv[])
                                            state == S_TAKE || state == S_STRIKE)) pauseOpen();
         else switch (state) {
         case S_MENU:
-            if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 5) % 6];
-            if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 6];
+            if (csEd) { edInput(pressed); break; }
+            if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 6) % 7];
+            if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 7];
             if (pressed & (PAD_CROSS | PAD_START)) {
                 if (menuSel == 0) { training = 1; tourney = 0; oppSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* modo treino */
                 else if (menuSel == 1) { training = 0; tourney = 0; state = S_SETUP; setSel = 0; setStep = 0; }
                 else if (menuSel == 2) { training = 0; tourney = 1; oppSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* torneio */
                 else if (menuSel == 3) { state = S_PLAYER; plSel = musicCur() > 0 ? musicCur() : 0; }
                 else if (menuSel == 4) shopOpen();
+                else if (menuSel == 6) { csEd = 1; csEdLin = 0; }
                 else { state = S_OPTS; optSel = 0; }
             }
             break;
