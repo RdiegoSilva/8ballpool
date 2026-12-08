@@ -542,6 +542,37 @@ static void rect(float x1, float y1, float x2, float y2, u64 c)
     gsKit_prim_sprite(g, x1+OX, y1+OY, x2+OX, y2+OY, 1, c);
 }
 
+/* ---------- UPGRADE HD: antisserrilhado (AA1 do GS), sombras suaves e qualidade automatica ----------
+   GFX_AA 1 liga o antisserrilhado por hardware do GS: linhas e contornos de discos, elipses e bolas ficam lisos (sem degraus).
+   Vale so para cores OPACAS (alfa 0x80); as translucidas ficam como antes. 0 = visual anterior (mais leve).
+   GFX_SOFT 1 = sombras e brilhos com degrade radial (sem faixas). GFX_MIP 1 = atlas fino das bolas (giram sem tremer).
+   aaLvl e automatico: 2 = linhas + contornos | 1 = so linhas | 0 = nada. Se o quadro demora (abaixo de 60 FPS) o jogo baixa
+   um nivel sozinho (aaAdapt() no laco principal), entao o jogo continua fluido. */
+#ifndef GFX_AA
+#define GFX_AA 1
+#endif
+#ifndef GFX_SOFT
+#define GFX_SOFT 1
+#endif
+#ifndef GFX_MIP
+#define GFX_MIP 1
+#endif
+static int aaLvl = GFX_AA ? 2 : 0;
+#define ALPHA_OF(c) ((int)(((c) >> 24) & 0xFF))
+
+static void gsLine(float x1, float y1, float x2, float y2, u64 c)      /* x/y ja com OX/OY */
+{
+#if GFX_AA
+    if (aaLvl >= 1 && ALPHA_OF(c) == 0x80) {
+        g->PrimAAEnable = GS_SETTING_ON;
+        gsKit_prim_line(g, x1, y1, x2, y2, 1, c);
+        g->PrimAAEnable = GS_SETTING_OFF;
+        return;
+    }
+#endif
+    gsKit_prim_line(g, x1, y1, x2, y2, 1, c);
+}
+
 static void line(float x1, float y1, float x2, float y2, u64 c)
 {
 #if CAM_3D
@@ -555,11 +586,11 @@ static void line(float x1, float y1, float x2, float y2, u64 c)
         }
         pj(x1, y1, &ax, &ay, &s); pj(x2, y2, &bx, &by, &s);
         if (camFP && !fpLineScr(&ax, &ay, &bx, &by)) return;
-        gsKit_prim_line(g, ax+OX, ay+OY, bx+OX, by+OY, 1, c);
+        gsLine(ax+OX, ay+OY, bx+OX, by+OY, c);
         return;
     }
 #endif
-    gsKit_prim_line(g, x1+OX, y1+OY, x2+OX, y2+OY, 1, c);
+    gsLine(x1+OX, y1+OY, x2+OX, y2+OY, c);
 }
 
 /* QUALIDADE GRAFICA: 1 = bolas e circulos mais redondos e nitidos (gasta mais do PS2); 0 = visual leve de antes.
@@ -632,6 +663,36 @@ static void discN(float cx, float cy, float r, u64 c, int n)
                             cx+OX+c0*rx, cy+OY+s0*ry,
                             cx+OX+c1*rx, cy+OY+s1*ry, 1, c);
     }
+#if GFX_AA
+    if (aaLvl >= 2 && ALPHA_OF(c) == 0x80 && (rx > 2.4f || ry > 2.4f))      /* contorno liso: linhas AA1 na borda do disco */
+        for (i = 0; i < n; i++) {
+            float c0, s0, c1, s1;
+            if (t) { c0 = t[2*i]; s0 = t[2*i+1]; c1 = t[2*i+2]; s1 = t[2*i+3]; }
+            else { float a0 = i * 6.2831853f / n, a1 = (i + 1) * 6.2831853f / n; c0 = cosf(a0); s0 = sinf(a0); c1 = cosf(a1); s1 = sinf(a1); }
+            gsLine(cx+OX+c0*rx, cy+OY+s0*ry, cx+OX+c1*rx, cy+OY+s1*ry, c);
+        }
+#endif
+}
+
+/* disco com degrade radial (centro alfa aC, borda alfa aE): sombras e brilhos suaves, sem faixas */
+static void discSoft(float cx, float cy, float r, int cr, int cg, int cb, int aC, int aE, int n)
+{
+    int i; const float *t; float rx = r, ry = r;
+    u64 cc = GS_SETREG_RGBAQ(cr, cg, cb, aC, 0x00), ce = GS_SETREG_RGBAQ(cr, cg, cb, aE, 0x00);
+#if CAM_3D
+    if (camOn) {
+        float s;
+        if (camFP && fpDepth(cx, cy) < FP_NEAR) return;
+        pj(cx, cy, &cx, &cy, &s); rx = r * s; ry = r * s * pjVs;
+        if (camFP && (cx + rx < -FP_SM || cx - rx > 640.0f + FP_SM || cy + ry < -FP_SM || cy - ry > 448.0f + FP_SM)) return;
+    }
+#endif
+    if (n > CIRC_MAX) n = CIRC_MAX;
+    if (n < 6) n = 6;
+    t = circ(n);
+    for (i = 0; i < n; i++)
+        gsKit_prim_triangle_gouraud(g, cx+OX, cy+OY, cx+OX+t[2*i]*rx, cy+OY+t[2*i+1]*ry,
+                                    cx+OX+t[2*i+2]*rx, cy+OY+t[2*i+3]*ry, 1, cc, ce, ce);
 }
 
 static void disc(float cx, float cy, float r, u64 c) { discN(cx, cy, r, c, 14); }
@@ -1486,6 +1547,11 @@ static void drawShadow(int i)
 {
     float z = b[i].z > 0.0f ? b[i].z : 0.0f;      /* no pulo a sombra fica no chao, menor e mais fraca */
     if (!b[i].in) return;
+#if GFX_SOFT
+    discSoft(b[i].x + 3.0f + z * 0.5f, b[i].y + 3.6f + z * 0.7f, R * (1.28f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x20 : 0x3c, 0x00, 20);
+    if (z <= 0.0f) discSoft(b[i].x + 1.3f, b[i].y + 2.0f, R * 0.74f, 0, 8, 3, 0x48, 0x00, 14);   /* sombra de contato */
+    return;
+#endif
     discN(b[i].x + 3.6f + z * 0.5f, b[i].y + 4.2f + z * 0.7f, R * (1.10f - z * 0.012f),
           GS_SETREG_RGBAQ(0, 18, 8, z > 0.0f ? 0x0c : 0x14, 0x00), 12);
     discN(b[i].x + 2.4f + z * 0.5f, b[i].y + 3.0f + z * 0.7f, R * (0.96f - z * 0.010f),
@@ -1559,6 +1625,45 @@ static void drawBallVec(int i, float x, float y, float r)
 static u32 atlas[ATLAS_W * ATLAS_H] __attribute__((aligned(64)));
 static GSTEXTURE ballTex;
 static int useTex = 0;
+#if GFX_MIP
+/* atlas fino (metade do tamanho, filtrado 4x4): bolas pequenas na tela (raio < 11 px) usam este, entao o giro nao treme/serrilha */
+#define SKW2 (SKW / 2)
+#define SKH2 (SKH / 2)
+#define ATLAS2_W (ATLAS_W / 2)
+#define ATLAS2_H (ATLAS_H / 2)
+static u32 atlas2[ATLAS2_W * ATLAS2_H] __attribute__((aligned(64)));
+static GSTEXTURE ballTex2;
+static int useTex2 = 0;
+static void skinMip(int id)
+{
+    int ox = (id % 4) * SKW, oy = (id / 4) * SKH, px, py;
+    for (py = 0; py < SKH2; py++)
+        for (px = 0; px < SKW2; px++) {
+            u32 p0 = atlas[(oy + py*2) * ATLAS_W + ox + px*2],     p1 = atlas[(oy + py*2) * ATLAS_W + ox + px*2 + 1];
+            u32 p2 = atlas[(oy + py*2 + 1) * ATLAS_W + ox + px*2], p3 = atlas[(oy + py*2 + 1) * ATLAS_W + ox + px*2 + 1];
+            u32 r = ((p0 & 255) + (p1 & 255) + (p2 & 255) + (p3 & 255)) >> 2;
+            u32 gg = (((p0 >> 8) & 255) + ((p1 >> 8) & 255) + ((p2 >> 8) & 255) + ((p3 >> 8) & 255)) >> 2;
+            u32 bb = (((p0 >> 16) & 255) + ((p1 >> 16) & 255) + ((p2 >> 16) & 255) + ((p3 >> 16) & 255)) >> 2;
+            atlas2[((id / 4) * SKH2 + py) * ATLAS2_W + (id % 4) * SKW2 + px] = r | (gg << 8) | (bb << 16) | (128u << 24);
+        }
+}
+static void mipAll(void) { int i; if (!useTex2) return; for (i = 0; i < 16; i++) skinMip(i); gsKit_texture_upload(g, &ballTex2); }
+static void initBallTex2(void)   /* chamada depois das fontes: se faltar VRAM, so segue sem o atlas fino */
+{
+    int i;
+    if (!useTex) return;
+    for (i = 0; i < 16; i++) skinMip(i);
+    memset(&ballTex2, 0, sizeof(ballTex2));
+    ballTex2.Width = ATLAS2_W; ballTex2.Height = ATLAS2_H;
+    ballTex2.PSM = GS_PSM_CT32;
+    ballTex2.Mem = (void *)atlas2;
+    ballTex2.Filter = GS_FILTER_LINEAR;
+    ballTex2.Vram = gsKit_vram_alloc(g, gsKit_texture_size(ATLAS2_W, ATLAS2_H, GS_PSM_CT32), GSKIT_ALLOC_USERBUFFER);
+    if (ballTex2.Vram == GSKIT_ALLOC_ERROR) return;
+    gsKit_texture_upload(g, &ballTex2);
+    useTex2 = 1;
+}
+#endif
 static float ballM[16][9];
 static float cLon[SKW * SS], sLon[SKW * SS], cLat[SKH * SS], sLat[SKH * SS];
 static float mP[NLAT + 1][NLON + 1][3];
@@ -1706,6 +1811,9 @@ static void setSkins(int br)
     if (useTex) {
         for (i = 1; i < 16; i++) renderSkin(i, (i % 4) * SKW, (i / 4) * SKH);
         gsKit_texture_upload(g, &ballTex);
+#if GFX_MIP
+        if (useTex2) { for (i = 1; i < 16; i++) skinMip(i); gsKit_texture_upload(g, &ballTex2); }
+#endif
     }
 }
 
@@ -1754,10 +1862,17 @@ static void drawBallMesh(int id, float x, float y, float r)
     float uo = (float)((id % 4) * SKW), vo = (float)((id / 4) * SKH);
     int a, c;
     const u8 *tn = (id == 0) ? WB_COL[wbSel[optWho()]] : NULL;      /* bola branca colorida: tinge pelo vertice */
+    GSTEXTURE *tx = &ballTex;
+    int small = 0;
+#if GFX_MIP
+    if (useTex2 && r < 11.0f) { tx = &ballTex2; small = 1; uo *= 0.5f; vo *= 0.5f; }
+#endif
 
-    #if GFX_HQ
+    #if GFX_SOFT
+    discSoft(x, y, r * 1.22f, 0, 20, 10, 0x60, 0x00, 24);                  /* halo suave em volta da bola */
+    #elif GFX_HQ
     discN(x, y, r * 1.03f, GS_SETREG_RGBAQ(10, 40, 25, 0x50, 0x00), 24);  /* borda suave */
-#if BALL_3D
+#if BALL_3D && !GFX_SOFT
     discN(x, y, r * 1.07f, GS_SETREG_RGBAQ(0, 20, 10, 0x24, 0x00), 24);   /* halo de contorno: separa a bola do feltro */
 #endif
 #else
@@ -1795,26 +1910,53 @@ static void drawBallMesh(int id, float x, float y, float r)
             float x1 = sxp[a][c+1],   y1 = syp[a][c+1];
             float x2 = sxp[a+1][c+1], y2 = syp[a+1][c+1];
             float x3 = sxp[a+1][c],   y3 = syp[a+1][c];
+            float u0 = mUV[a][c][0],     v0 = mUV[a][c][1];
+            float u1 = mUV[a][c+1][0],   v1 = mUV[a][c+1][1];
+            float u2 = mUV[a+1][c+1][0], v2 = mUV[a+1][c+1][1];
+            float u3 = mUV[a+1][c][0],   v3 = mUV[a+1][c][1];
+            if (small) {   /* atlas fino: coordenadas na metade, presas ao centro do primeiro/ultimo texel da celula */
+                u0 *= 0.5f; u1 *= 0.5f; u2 *= 0.5f; u3 *= 0.5f; v0 *= 0.5f; v1 *= 0.5f; v2 *= 0.5f; v3 *= 0.5f;
+                if (u0 < 0.5f) u0 = 0.5f; if (u1 < 0.5f) u1 = 0.5f; if (u2 < 0.5f) u2 = 0.5f; if (u3 < 0.5f) u3 = 0.5f;
+                if (u0 > SKW/2 - 0.5f) u0 = SKW/2 - 0.5f; if (u1 > SKW/2 - 0.5f) u1 = SKW/2 - 0.5f;
+                if (u2 > SKW/2 - 0.5f) u2 = SKW/2 - 0.5f; if (u3 > SKW/2 - 0.5f) u3 = SKW/2 - 0.5f;
+                if (v0 < 0.5f) v0 = 0.5f; if (v1 < 0.5f) v1 = 0.5f; if (v2 < 0.5f) v2 = 0.5f; if (v3 < 0.5f) v3 = 0.5f;
+                if (v0 > SKH/2 - 0.5f) v0 = SKH/2 - 0.5f; if (v1 > SKH/2 - 0.5f) v1 = SKH/2 - 0.5f;
+                if (v2 > SKH/2 - 0.5f) v2 = SKH/2 - 0.5f; if (v3 > SKH/2 - 0.5f) v3 = SKH/2 - 0.5f;
+            }
             if ((x1-x0)*(y2-y0) - (y1-y0)*(x2-x0) > 0)
-                gsKit_prim_triangle_goraud_texture(g, &ballTex,
-                    x0, y0, uo + mUV[a][c][0],     vo + mUV[a][c][1],
-                    x1, y1, uo + mUV[a][c+1][0],   vo + mUV[a][c+1][1],
-                    x2, y2, uo + mUV[a+1][c+1][0], vo + mUV[a+1][c+1][1],
+                gsKit_prim_triangle_goraud_texture(g, tx,
+                    x0, y0, uo + u0, vo + v0,
+                    x1, y1, uo + u1, vo + v1,
+                    x2, y2, uo + u2, vo + v2,
                     1, colr[a][c], colr[a][c+1], colr[a+1][c+1]);
             if ((x2-x0)*(y3-y0) - (y2-y0)*(x3-x0) > 0)
-                gsKit_prim_triangle_goraud_texture(g, &ballTex,
-                    x0, y0, uo + mUV[a][c][0],     vo + mUV[a][c][1],
-                    x2, y2, uo + mUV[a+1][c+1][0], vo + mUV[a+1][c+1][1],
-                    x3, y3, uo + mUV[a+1][c][0],   vo + mUV[a+1][c][1],
+                gsKit_prim_triangle_goraud_texture(g, tx,
+                    x0, y0, uo + u0, vo + v0,
+                    x2, y2, uo + u2, vo + v2,
+                    x3, y3, uo + u3, vo + v3,
                     1, colr[a][c], colr[a+1][c+1], colr[a+1][c]);
         }
 
+#if GFX_AA
+    if (aaLvl >= 2) {   /* contorno liso da silhueta da bola (a malha tem borda serrilhada): anel AA1 em tom escuro do feltro */
+        u64 rc = GS_SETREG_RGBAQ(gFelt[0] * 2 / 5, gFelt[1] * 2 / 5, gFelt[2] * 2 / 5, 0x80, 0x00);
+        int k, rn = r > 14.0f ? 32 : 20;
+        const float *rt = circ(rn);
+        for (k = 0; k < rn; k++)
+            gsLine(x + OX + rt[2*k] * r, y + OY + rt[2*k+1] * r, x + OX + rt[2*k+2] * r, y + OY + rt[2*k+3] * r, rc);
+    }
+#endif
 #if BALL_3D
     /* luz refletida do feltro na parte de baixo (a bola nunca fica preta do lado da sombra) */
     if (r >= 7.0f) discN(x + r*0.36f, y + r*0.44f, r*0.34f, GS_SETREG_RGBAQ(gFelt[0] / 2 + 30, gFelt[1] / 2 + 60, gFelt[2] / 2 + 30, 0x1a, 0x00), 8);
     /* brilho de verniz da luz (fixo na tela): halo largo, brilho alongado na diagonal da luz e ponto de luz */
+#if GFX_SOFT
+    discSoft(x - r*0.28f, y - r*0.30f, r*0.62f, 255, 255, 255, 0x1c, 0x00, 12);
+    discSoft(x - r*0.34f, y - r*0.37f, r*0.34f, 255, 255, 255, 0x40, 0x00, 10);
+#else
     discN(x - r*0.28f, y - r*0.30f, r*0.55f, GS_SETREG_RGBAQ(255, 255, 255, 0x0e, 0x00), 10);
     discN(x - r*0.34f, y - r*0.37f, r*0.32f, GS_SETREG_RGBAQ(255, 255, 255, 0x26, 0x00), 8);
+#endif
     if (r >= 7.0f) {
         discN(x - r*0.31f, y - r*0.34f, r*0.17f, GS_SETREG_RGBAQ(255, 255, 255, 0x40, 0x00), 6);
         discN(x - r*0.40f, y - r*0.44f, r*0.15f, GS_SETREG_RGBAQ(255, 255, 255, 0x50, 0x00), 6);
@@ -3663,6 +3805,18 @@ static void stickDead(int hx, int vy, int ox, int oy, float *ox_, float *oy_)
     { float k = (m - STICK_DEAD) / (1.0f - STICK_DEAD) / m0; *ox_ = x * k; *oy_ = y * k; }
 }
 
+/* QUALIDADE AUTOMATICA: se o quadro demora (frameK > 1.3) por ~1,5 s seguidos, baixa um nivel do antisserrilhado (2 > 1 > 0);
+   se ficar liso por ~10 s, tenta subir de novo (no maximo 2 vezes, para nao ficar oscilando). Nao mexe nos menus parados. */
+static void aaAdapt(void)
+{
+#if GFX_AA
+    static int slow, fast, drops, started;
+    if (!started) { started = 1; }
+    if (frameK > 1.3f) { slow++; fast = 0; } else { fast++; if (slow > 0) slow--; }
+    if (slow > 90 && aaLvl > 0) { aaLvl--; slow = 0; drops++; }
+    else if (fast > 600 && aaLvl < 2 && drops < 3) { aaLvl++; fast = 0; }
+#endif
+}
 static unsigned int frameClock(void) { unsigned int v; __asm__ volatile ("mfc0 %0, $9" : "=r"(v)); return v; }   /* contador do EE (294,912 MHz) */
 
 static u32 readpad(int port)
@@ -6490,15 +6644,32 @@ static int effTable(void) { if (tableAuto && CHAR_TAB[charSel[0]] >= 0) return C
 static void ell(float cx, float cy, float rx, float ry, u64 c)
 {
     int i, n = 16;
-    const float *t = circ(n);
+    const float *t;
+#if GFX_HQ
+    {   /* mais lados nas elipses grandes (rosto e corpo dos personagens): sem facetas */
+        float mx = fabsf(rx) > fabsf(ry) ? fabsf(rx) : fabsf(ry);
+        n = (int)(3.4f * sqrtf(mx) + 6.0f);
+        if (n < 12) n = 12;
+        if (n > 40) n = 40;
+    }
+#endif
+    t = circ(n);
     for (i = 0; i < n; i++)
         tri(cx, cy, cx + t[2*i] * rx, cy + t[2*i+1] * ry, cx + t[2*i+2] * rx, cy + t[2*i+3] * ry, c);
+#if GFX_AA
+    if (aaLvl >= 2 && ALPHA_OF(c) == 0x80 && (fabsf(rx) > 2.4f || fabsf(ry) > 2.4f))
+        for (i = 0; i < n; i++)
+            line(cx + t[2*i] * rx, cy + t[2*i+1] * ry, cx + t[2*i+2] * rx, cy + t[2*i+3] * ry, c);
+#endif
 }
 
 /* fatia de elipse (a0..a1 em rad; y cresce para baixo: 0..PI = metade de baixo, PI..2PI = metade de cima) */
 static void slice(float cx, float cy, float rx, float ry, float a0, float a1, u64 c)
 {
     int i, n = 10;
+#if GFX_HQ
+    {   float mx = fabsf(rx) > fabsf(ry) ? fabsf(rx) : fabsf(ry); n = (int)(2.2f * sqrtf(mx) + 4.0f); if (n < 10) n = 10; if (n > 28) n = 28; }
+#endif
     for (i = 0; i < n; i++) {
         float p0 = a0 + (a1 - a0) * i / n, p1 = a0 + (a1 - a0) * (i + 1) / n;
         tri(cx, cy, cx + cosf(p0) * rx, cy + sinf(p0) * ry, cx + cosf(p1) * rx, cy + sinf(p1) * ry, c);
@@ -9364,6 +9535,9 @@ static void shopPrevBalls(int style)
     skinStyleEff = style;
     for (k = 0; k < 4; k++) renderSkin(SH_PREV[k], (SH_PREV[k] % 4) * SKW, (SH_PREV[k] / 4) * SKH);
     gsKit_texture_upload(g, &ballTex);
+#if GFX_MIP
+    if (useTex2) { for (i = 0; i < 4; i++) skinMip(SH_PREV[i]); gsKit_texture_upload(g, &ballTex2); }
+#endif
     skinKey = -1;
 }
 
@@ -10919,6 +11093,9 @@ int main(int argc, char *argv[])
     initBallTex();
 #endif
     initFontTex();                                 /* fonte nitida com contorno (se falhar, usa a fonte padrao) */
+#if GFX_MIP && USE_TEXTURE_BALLS
+    initBallTex2();                                /* atlas fino das bolas (opcional: so se sobrar VRAM) */
+#endif
     OX = (g->Width  - 640) / 2.0f; if (OX < 0) OX = 0;
     OY = (g->Height - 448) / 2.0f; if (OY < 0) OY = 0;
     menuInit();
@@ -10936,6 +11113,7 @@ int main(int argc, char *argv[])
             unsigned int nowc = frameClock();
             if (fkInit) { frameK = (nowc - fkLast) / 4915200.0f; if (frameK < 1.0f) frameK = 1.0f; if (frameK > 3.0f) frameK = 3.0f; }
             fkInit = 1; fkLast = nowc;
+            aaAdapt();
         }
         p0 = readpad(0);
         p1 = (mode == 1 || state == S_MENU || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) ? readpad(1) : 0;

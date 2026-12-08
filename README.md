@@ -5,6 +5,15 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Visual HD: bordas lisas, sombras suaves e qualidade automatica (novo)
+- **Antisserrilhado (AA1 do GS)**: linhas, contornos de discos e elipses e a **silhueta das bolas** saem lisos, sem degraus. So vale para cores opacas; as translucidas ficam como antes
+- **Sombras e brilhos com degrade radial**: a sombra das bolas, o halo em volta delas e o brilho de verniz usam um disco que some suavemente (antes eram discos empilhados com faixas visiveis)
+- **Atlas fino das bolas**: bolas pequenas na tela (raio menor que 11 px, o caso normal de jogo) usam uma textura com metade do tamanho, filtrada 4x4: os numeros e listras nao tremem mais ao girar e o desenho fica mais leve para a GS. Bolas grandes (loja, 1a pessoa perto) continuam com a textura cheia. Ele so e criado se sobrar VRAM (depois das fontes)
+- **Personagens mais redondos**: elipses (rosto, corpo) e fatias usam mais lados conforme o tamanho
+- **Qualidade automatica (fluidez)**: `aaAdapt()` no laco principal. Se o quadro demora (FPS abaixo de 60) por cerca de 1,5 s, o jogo baixa sozinho o nivel de antisserrilhado (2 > 1 > 0); se ficar liso por cerca de 10 s tenta subir de novo (no maximo 3 quedas). Assim o jogo segura 60 FPS mesmo nas mesas pesadas
+- Chaves no `main.c` (antes de `line()`): `GFX_AA`, `GFX_SOFT`, `GFX_MIP` (0 = volta ao visual anterior em cada parte)
+- **Nao foi compilado nem testado no PS2**, so conferida a sintaxe no PC (com todas as chaves ligadas e desligadas). Se algo ficar estranho, ponha a chave correspondente em 0
+
 ## Nivel LENDARIO (novo)
 Sexta dificuldade do BOT: sem erro de mira.
 
