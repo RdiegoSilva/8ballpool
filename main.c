@@ -213,6 +213,25 @@ static int ballTheme;
 enum { SC_GIZ, SC_BOLA, SC_RASTRO, SC_CACAPA, SC_TITULO, SC_MOLDURA, SH_CATS };
 static int ballStyle, skinStyleEff;                  /* 0 classica, 1 caveira, 2 planetas, 3 frutas, 4 brilho no escuro */
 static int shCoins, shOwn[SH_CATS], shEq[SH_CATS], shLastEarn;
+enum { P_PELE, P_CABELO, P_CORCAB, P_CHAPEU, P_CORCHAP, P_ROUPA, P_CORROUPA, P_CALCA, P_CORCALCA, P_SAPATO, P_ACESS, P_N };
+static int meu[P_N] = { 1, 1, 0, 1, 0, 0, 1, 1, 5, 0, 0 };
+#define NCOR 10
+static const int MMAX[P_N] = { 5, 5, NCOR, 8, NCOR, 4, NCOR, 2, NCOR, 3, 6 };
+/* itens raros do personagem (LOJA) e estatisticas */
+#define NRARE 5
+static const struct { int slot, val, price; const char *name; } RARE[NRARE] = {
+    { P_CHAPEU, 6, 500, "CAPACETE" }, { P_CHAPEU, 7, 600, "AUREOLA" }, { P_ACESS, 5, 700, "CAPA" },
+    { P_CHAPEU, 4, 800, "COROA" }, { P_ROUPA, 3, 1000, "ROUPA DOURADA" } };
+static int rareOwn, pScr, rareSel, seqNow;            /* pScr: 1 = estatisticas, 2 = loja do personagem */
+enum { ST_JOGOS, ST_VIT, ST_DER, ST_SEQ, ST_TORN, ST_N };
+static int stats[ST_N];
+static int itemLivre(int slot, int val)
+{
+    int k;
+    for (k = 0; k < NRARE; k++) if (RARE[k].slot == slot && RARE[k].val == val) return (rareOwn >> k) & 1;
+    return 1;
+}
+
 typedef struct { float x, y, vx, vy; int life, max, kind, c; } Pfx;
 #define NPF 120
 static Pfx pf[NPF];
@@ -2863,8 +2882,10 @@ static void respot(int id, float x, float y)
     b[id].x = x; b[id].y = y; b[id].in = 1;
 }
 
+static void seqConta(void);
 static void endTurn(int foul, int ownPocket)
 {
+    if (!training && cur == 0) { if (ownPocket && !foul) seqConta(); else seqNow = 0; }
     char buf[64];
     int forgiven = 0, saved = 0, keep = abilExtra, kept = 0;   /* keep: NOVA VIDA do gato */
     int spawnB = vampOn(cur) && bloodShot, shooter = cur;     /* MORCEGOS depois da SEDE DE SANGUE */
@@ -2999,8 +3020,78 @@ static int shTryLoad(int merge)
 }
 #endif
 
+typedef struct { u32 magic; int meu[P_N]; int opt[6]; int rare; int st[ST_N]; u32 sum; } Prof;
+static Prof prLast;
+#if USE_MEMCARD
+#define PR_FILE "mc0:8BALLREIS/perfil.sav"
+static Prof prBuf __attribute__((aligned(64)));
+static int prLoaded;
+#endif
+static u32 prSum(const Prof *v)
+{
+    const u8 *q = (const u8 *)v; u32 h = 2166136261u; unsigned k;
+    for (k = 0; k < sizeof(Prof) - sizeof(u32); k++) { h ^= q[k]; h *= 16777619u; }
+    return h;
+}
+static void prFill(Prof *v)
+{
+    memset(v, 0, sizeof(*v));
+    v->magic = 0x50524631u;
+    memcpy(v->meu, meu, sizeof(meu)); memcpy(v->st, stats, sizeof(stats));
+    v->opt[0] = sndOn; v->opt[1] = musOn; v->opt[2] = volLvl; v->opt[3] = fxOn; v->opt[4] = tipsOn; v->opt[5] = camMode;
+    v->rare = rareOwn;
+    v->sum = prSum(v);
+}
+/* merge = 1: o cartao so ficou pronto depois; soma o progresso e mantem o visual e as opcoes atuais */
+static void prLoad(int merge)
+{
+#if USE_MEMCARD
+    int fd, r, k;
+    fd = open(PR_FILE, O_RDONLY);
+    if (fd < 0) return;
+    r = (int)read(fd, &prBuf, sizeof(prBuf));
+    close(fd);
+    prLoaded = 1;
+    if (r != (int)sizeof(prBuf) || prBuf.magic != 0x50524631u || prBuf.sum != prSum(&prBuf)) return;
+    rareOwn |= prBuf.rare;
+    for (k = 0; k < ST_N; k++) {
+        if (k == ST_SEQ || !merge) { if (prBuf.st[k] > stats[k]) stats[k] = prBuf.st[k]; }
+        else stats[k] += prBuf.st[k];
+    }
+    if (merge) return;
+    for (k = 0; k < P_N; k++) if (prBuf.meu[k] >= 0 && prBuf.meu[k] < MMAX[k]) meu[k] = prBuf.meu[k];
+    sndOn = !!prBuf.opt[0]; musOn = !!prBuf.opt[1]; fxOn = !!prBuf.opt[3]; tipsOn = !!prBuf.opt[4];
+    if (prBuf.opt[2] >= 0 && prBuf.opt[2] <= 10) volLvl = prBuf.opt[2];
+    if (prBuf.opt[5] >= 0 && prBuf.opt[5] <= 2) camMode = prBuf.opt[5];
+#else
+    (void)merge;
+#endif
+}
+static void prSave(void)
+{
+#if USE_MEMCARD
+    int fd;
+    if (!prLoaded) prLoad(1);
+    prFill(&prBuf);
+    mkdir("mc0:8BALLREIS", 0777);
+    fd = open(PR_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+        if (write(fd, &prBuf, sizeof(prBuf)) == (int)sizeof(prBuf)) prLoaded = 1;
+        close(fd);
+    }
+#endif
+    prFill(&prLast);
+}
+static void prCheck(void)                      /* chamado no menu: grava so quando algo mudou */
+{
+    Prof v;
+    prFill(&v);
+    if (memcmp(&v, &prLast, sizeof(v))) prSave();
+}
+
 static void shopSave(void)
 {
+    prSave();
 #if USE_MEMCARD
     int fd, r, k;
     if (!shLoaded && shTryLoad(1)) shLoaded = 1;           /* o cartao pode ter ficado pronto so agora */
@@ -3028,6 +3119,8 @@ static void shopInit(void)
     SifLoadModule("rom0:MCSERV", 0, NULL);
     if (shTryLoad(0)) shLoaded = 1;
 #endif
+    prLoad(0);
+    prFill(&prLast);
     ballStyle = shEq[SC_BOLA];
 }
 
@@ -3036,6 +3129,13 @@ static int prizeWin(void)
 {
     if (mode == 0) return tourney ? (tRound == 2 ? 200 : 60) : 25 + 15 * botLevel;
     return 15;
+}
+
+static void seqConta(void)                      /* sequencia de bolas do jogador 1 */
+{
+    int i;
+    for (i = 1; i < 16; i++) if (pocketed[i]) seqNow++;
+    if (seqNow > stats[ST_SEQ]) stats[ST_SEQ] = seqNow;
 }
 
 /* moedas no fim da partida */
@@ -3047,6 +3147,8 @@ static void shopAward(int w)
         else e = tourney ? 10 : 8;
     } else e = 15;
     shLastEarn = e;
+    stats[ST_JOGOS]++; stats[w == 0 ? ST_VIT : ST_DER]++;
+    if (w == 0 && cur == 0) seqConta();
     shCoins += e; if (shCoins > 999999) shCoins = 999999;
     shopSave();
 }
@@ -6331,7 +6433,7 @@ static void tri(float x1, float y1, float x2, float y2, float x3, float y3, u64 
 #define CH_MEU 18                    /* personagem criado pelo jogador */
 #define CPI 3.14159265f
 static const char *CHAR_NAME[NCHARS] = { "PINGUIM", "ROBO", "PIRATA", "NINJA", "ALIEN",
-                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL", "MEU BONECO" };
+                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL", "MEU PERSONAGEM" };
 
 /* kit de cada personagem (para o modo historia e para o catalogo): taco e mesa. -1 = nao tem */
 static const int CHAR_CUE[NCHARS] = {  7, 27, 11, 10, 26, 12, 14, 28,  6, 29, 17, 16, 15, 18, 24, 25, 30, 31, -1 };
@@ -6619,10 +6721,7 @@ static void faceR(PRgb sk, PRgb iris, PRgb brow, PRgb lip, float jaw)
     mouthR(6.8f, 2.7f, lip);
 }
 
-/* ---------- PERSONALIZACAO (MEU BONECO) ---------- */
-enum { P_PELE, P_CABELO, P_CORCAB, P_CHAPEU, P_CORCHAP, P_ROUPA, P_CORROUPA, P_CALCA, P_CORCALCA, P_SAPATO, P_ACESS, P_N };
-static int meu[P_N] = { 1, 1, 0, 1, 0, 0, 1, 1, 5, 0, 0 };
-#define NCOR 10
+/* ---------- PERSONALIZACAO (MEU PERSONAGEM) ---------- */
 static const u8 MCOR[NCOR][3] = { {30,28,34}, {200,48,48}, {50,100,200}, {50,150,80}, {235,190,50}, {70,80,110}, {232,232,228}, {130,70,170}, {235,120,40}, {230,110,160} };
 static const u8 MPELE[5][3] = { {245,208,178}, {224,170,128}, {184,128,88}, {136,88,60}, {90,58,42} };
 static PRgb mcor(int i) { return PRGB(MCOR[i][0], MCOR[i][1], MCOR[i][2]); }
@@ -6635,6 +6734,8 @@ static void drawMeu(void)
     PRgb WH = PRGB(236, 234, 228), K = PRGB(18, 18, 22), GOLD = PRGB(214, 176, 70);
     PRgb sh = mcor(meu[P_SAPATO] == 1 ? 6 : (meu[P_SAPATO] == 2 ? 1 : 0));
     int calcao = meu[P_CALCA] == 1;
+    if (meu[P_ROUPA] == 3) top = GOLD;
+    if (meu[P_ACESS] == 5) POLY(mcor(1), 1, 0.0f, 14.0f, -23.0f, 20.0f, -28.0f, cFull ? 90.0f : CUT_V, 0.0f, cFull ? 80.0f : CUT_V);   /* capa */
     bodyR(top, rdk(top, 0.65f), calcao ? sk : pc, sh, sk, 1.0f, 0);
     if (cFull && calcao) for (k = -1; k <= 1; k += 2) lB(k * 6.5f, 56.0f, k * 8.0f, 82.0f, 11.5f, pc);
     if (cFull && meu[P_SAPATO] == 2) for (k = -1; k <= 1; k += 2) lB(k * 9.2f, 100.0f, k * 10.2f, 113.0f, 9.0f, sh);   /* botas */
@@ -6654,6 +6755,10 @@ static void drawMeu(void)
     if (meu[P_ACESS] == 2) POLY(hr, 1, 0.0f, 4.8f, 3.6f, 4.0f, 7.0f, 6.0f, 5.6f, 7.6f, 3.0f, 6.6f, 0.0f, 6.8f);        /* bigode */
     if (meu[P_ACESS] == 4) { lD(-9.6f, 4.4f, 1.5f, GOLD); lD(9.6f, 4.4f, 1.5f, GOLD); }                                 /* brincos */
     switch (meu[P_CHAPEU]) {
+    case 6: POLY(mcor(2), 0, -11.5f, 0.0f, -11.0f, -10.0f, -6.0f, -15.0f, 0.0f, -16.0f, 6.0f, -15.0f, 11.0f, -10.0f, 11.5f, 0.0f, 8.0f, -7.0f, -8.0f, -7.0f);  /* capacete */
+            lB(0.0f, -16.0f, 0.0f, -7.0f, 2.0f, WH); break;
+    case 7: for (k = -4; k < 4; k++) lB(k * 2.5f, -18.0f - 0.18f * (16 - k * k), (k + 1) * 2.5f, -18.0f - 0.18f * (16 - (k + 1) * (k + 1)), 1.6f, GOLD);       /* aureola */
+            for (k = -4; k < 4; k++) lB(k * 2.5f, -18.0f + 0.18f * (16 - k * k), (k + 1) * 2.5f, -18.0f + 0.18f * (16 - (k + 1) * (k + 1)), 1.6f, GOLD); break;
     case 1: POLY(hc, 0, -10.0f, -6.0f, -8.0f, -13.0f, 0.0f, -15.5f, 8.0f, -13.0f, 10.0f, -6.0f);                        /* bone */
             lE(6.0f, -6.4f, 9.0f, 1.8f, rdk(hc, 0.75f)); break;
     case 2: lE(0.0f, -8.0f, 13.0f, 2.2f, hc); POLY(hc, 0, -8.0f, -8.5f, -8.0f, -23.0f, 8.0f, -23.0f, 8.0f, -8.5f);      /* cartola */
@@ -7780,6 +7885,9 @@ static void csOrdInit(void)
         }
         csOrd[j + 1] = c;
     }
+    for (i = 0; i < NCHARS && csOrd[i] != CH_MEU; i++) ;          /* MEU PERSONAGEM: primeira casa da grade */
+    for (; i > 0; i--) csOrd[i] = csOrd[i - 1];
+    csOrd[0] = CH_MEU;
     for (i = 0; i < NCHARS; i++) csInv[csOrd[i]] = i;
     csOrdOk = 1;
 }
@@ -7856,7 +7964,7 @@ static void tourneyAfter(void)                   /* chamado ao sair da tela de f
 {
     if (winner == 0) {
         tSlot[tRound + 1][tPM] = 0;
-        if (tRound == 2) { tChamp = 0; tRes = 3; }
+        if (tRound == 2) { tChamp = 0; tRes = 3; stats[ST_TORN]++; prSave(); }
         else { tRound++; tourneyPrepare(); tRes = 1; }
     } else {
         int r, m;
@@ -7918,14 +8026,13 @@ static void csApply(int pl)                           /* aplica a casa do cursor
     }
 }
 static int csEd, csEdLin;                              /* editor aberto e linha atual */
-static const int MMAX[P_N] = { 5, 5, NCOR, 6, NCOR, 3, NCOR, 2, NCOR, 3, 5 };
 static void edInput(u32 pr)
 {
     int k, d = ((pr & PAD_RIGHT) ? 1 : 0) - ((pr & PAD_LEFT) ? 1 : 0);
     if (pr & PAD_UP)   csEdLin = (csEdLin + P_N - 1) % P_N;
     if (pr & PAD_DOWN) csEdLin = (csEdLin + 1) % P_N;
-    if (d) meu[csEdLin] = (meu[csEdLin] + d + MMAX[csEdLin]) % MMAX[csEdLin];
-    if (pr & PAD_SQUARE) for (k = 0; k < P_N; k++) meu[k] = (int)(rnd() % MMAX[k]);
+    if (d) do meu[csEdLin] = (meu[csEdLin] + d + MMAX[csEdLin]) % MMAX[csEdLin]; while (!itemLivre(csEdLin, meu[csEdLin]));
+    if (pr & PAD_SQUARE) for (k = 0; k < P_N; k++) do meu[k] = (int)(rnd() % MMAX[k]); while (!itemLivre(k, meu[k]));
     if (pr & (PAD_CROSS | PAD_CIRCLE | PAD_START)) csEd = 0;
 }
 
@@ -7969,6 +8076,7 @@ static void resolveRandoms(void)                /* ALEATORIO: sorteia personagen
 static void startMatch(void)
 {
     rs += 7919 + menuT;
+    seqNow = 0;
     resolveRandoms();
     wbSel[1] = wbSel[0];                         /* a cor da bola branca vale para a partida toda */
     setSkins(gmode == GM_BR);
@@ -8167,11 +8275,11 @@ static void edDraw(void)
     static const char *const LB[P_N] = { "PELE", "CABELO", "COR DO CABELO", "CHAPEU", "COR DO CHAPEU", "ROUPA", "COR DA ROUPA", "PARTE DE BAIXO", "COR DE BAIXO", "SAPATO", "ACESSORIO" };
     static const char *const COR[NCOR] = { "PRETO", "VERMELHO", "AZUL", "VERDE", "AMARELO", "MARINHO", "BRANCO", "ROXO", "LARANJA", "ROSA" };
     static const char *const CAB[5] = { "CARECA", "CURTO", "COMPRIDO", "MOICANO", "BLACK POWER" };
-    static const char *const CHA[6] = { "NENHUM", "BONE", "CARTOLA", "COWBOY", "COROA", "GORRO" };
-    static const char *const ROU[3] = { "CAMISETA", "LISTRADA", "TERNO" };
+    static const char *const CHA[8] = { "NENHUM", "BONE", "CARTOLA", "COWBOY", "COROA", "GORRO", "CAPACETE", "AUREOLA" };
+    static const char *const ROU[4] = { "CAMISETA", "LISTRADA", "TERNO", "DOURADA" };
     static const char *const BAI[2] = { "CALCA", "CALCAO" };
     static const char *const SAP[3] = { "SOCIAL", "TENIS", "BOTA" };
-    static const char *const ACE[5] = { "NENHUM", "OCULOS ESCUROS", "BIGODE", "CORRENTE", "BRINCOS" };
+    static const char *const ACE[6] = { "NENHUM", "OCULOS ESCUROS", "BIGODE", "CORRENTE", "BRINCOS", "CAPA" };
     char buf[48];
     int i;
     panel(40, 68, 600, 392);
@@ -8198,6 +8306,62 @@ static void edDraw(void)
     textFit(56, 366, 0.30f, COL(150,225,170), "DIRECIONAL: MUDAR   QUADRADO: SORTEAR   X / O: PRONTO", 520.0f);
 }
 
+static void rareInput(u32 pr)
+{
+    if (pr & PAD_UP)   rareSel = (rareSel + NRARE - 1) % NRARE;
+    if (pr & PAD_DOWN) rareSel = (rareSel + 1) % NRARE;
+    if (pr & PAD_CROSS) {
+        int slot = RARE[rareSel].slot, val = RARE[rareSel].val;
+        if ((rareOwn >> rareSel) & 1) { meu[slot] = meu[slot] == val ? 0 : val; shopSave(); }
+        else if (shCoins >= RARE[rareSel].price) { shCoins -= RARE[rareSel].price; rareOwn |= 1 << rareSel; meu[slot] = val; shopSave(); }
+    }
+    if (pr & (PAD_CIRCLE | PAD_START)) pScr = 0;
+}
+static void rareDraw(void)
+{
+    char buf[64];
+    int i, slot = RARE[rareSel].slot, old = meu[slot];
+    uiTitle("ITENS DO PERSONAGEM");
+    panel(40, 68, 600, 392);
+    sprintf(buf, "MOEDAS: %d", shCoins);
+    text(60, 84, 0.4f, COL(255,215,60), buf);
+    for (i = 0; i < NRARE; i++) {
+        u64 c = i == rareSel ? COL(255,215,60) : COL(190,200,215);
+        if (!((rareOwn >> i) & 1)) sprintf(buf, "%d MOEDAS", RARE[i].price);
+        else strcpy(buf, meu[RARE[i].slot] == RARE[i].val ? "EM USO" : "COMPRADO");
+        if (i == rareSel) rect(52, 122.0f + i * 40.0f, 400, 148.0f + i * 40.0f, CA(255, 255, 255, 0x18));
+        text(60, 128.0f + i * 40.0f, 0.34f, c, RARE[i].name);
+        textFit(260, 128.0f + i * 40.0f, 0.3f, c, buf, 135.0f);
+    }
+    meu[slot] = RARE[rareSel].val;                              /* previa */
+    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.25f, 0, menuT, 1); charOln = 0;
+    meu[slot] = old;
+    textFit(56, 366, 0.30f, COL(150,225,170), "X: COMPRAR / USAR / TIRAR   O: VOLTAR", 520.0f);
+}
+static void statsDraw(void)
+{
+    static const char *const SN[ST_N] = { "PARTIDAS", "VITORIAS", "DERROTAS", "MAIOR SEQUENCIA DE BOLAS", "TORNEIOS GANHOS" };
+    static const struct { int st, meta; const char *name; } CQ[8] = {
+        { ST_VIT, 1, "PRIMEIRA VITORIA" }, { ST_VIT, 10, "10 VITORIAS" }, { ST_VIT, 50, "50 VITORIAS" }, { ST_JOGOS, 25, "25 PARTIDAS" },
+        { ST_SEQ, 3, "3 BOLAS SEGUIDAS" }, { ST_SEQ, 7, "7 BOLAS SEGUIDAS" }, { ST_TORN, 1, "CAMPEAO" }, { ST_TORN, 5, "5 TORNEIOS" } };
+    char buf[64];
+    int i;
+    uiTitle("ESTATISTICAS");
+    panel(40, 68, 600, 392);
+    for (i = 0; i < ST_N; i++) {
+        text(60, 80.0f + i * 22.0f, 0.32f, COL(190,200,215), SN[i]);
+        sprintf(buf, "%d", stats[i]);
+        text(500, 80.0f + i * 22.0f, 0.32f, COL(255,255,255), buf);
+    }
+    text(60, 198, 0.36f, COL(255,215,60), "CONQUISTAS");
+    for (i = 0; i < 8; i++) {
+        int ok = stats[CQ[i].st] >= CQ[i].meta;
+        sprintf(buf, "%s %s", ok ? "[X]" : "[ ]", CQ[i].name);
+        textFit(60.0f + (i % 2) * 270.0f, 228.0f + (i / 2) * 30.0f, 0.3f, ok ? COL(150,225,170) : COL(120,130,148), buf, 250.0f);
+    }
+    textFit(56, 366, 0.30f, COL(150,225,170), "O: VOLTAR", 520.0f);
+}
+
 static void drawCharSelect(void)
 {
     const float tw0 = 62.0f, th0 = 50.0f, gx = 12.0f, gy = 8.0f;
@@ -8222,7 +8386,7 @@ static void drawCharSelect(void)
         if (sl == CS_RND)        sprintf(buf, "J%d: ALEATORIO - SORTEIA UM PERSONAGEM NA HORA DE JOGAR", ch + 1);
         else if (sl > CS_RND)    sprintf(buf, "EM BREVE");
         else if (csTaken(ch, sl)) sprintf(buf, "%s ESTA EM USO PELO JOGADOR %d", CHAR_NAME[id], 2 - ch);
-        else if (id == CH_MEU) sprintf(buf, "MEU BONECO - APERTE QUADRADO PARA PERSONALIZAR");
+        else if (id == CH_MEU) sprintf(buf, "MEU PERSONAGEM - APERTE QUADRADO PARA PERSONALIZAR");
         else sprintf(buf, "%s - %s - TACO: %s - MESA: %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]],
                      CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO", CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
         textFit(320.0f - 300.0f, 248.0f, 0.32f, (sl < CS_RND && !csTaken(ch, sl)) ? rarCol(CHAR_RAR[id]) : COL(255,150,130), buf, 600.0f);
@@ -9140,6 +9304,8 @@ static void shopClose(void)
 static void shopInput(u32 pr)
 {
     int oc = shCat, os = shSel, n;
+    if (pScr == 2) { rareInput(pr); return; }
+    if (pr & PAD_SQUARE) { pScr = 2; rareSel = 0; return; }
     if (pr & (PAD_LEFT | PAD_L1))  { shCat = (shCat + SH_CATS - 1) % SH_CATS; shSel = shEq[shCat]; }
     if (pr & (PAD_RIGHT | PAD_R1)) { shCat = (shCat + 1) % SH_CATS; shSel = shEq[shCat]; }
     n = SH_N[shCat];
@@ -9162,6 +9328,8 @@ static void shopInput(u32 pr)
 
 static void drawShopScreen(void)
 {
+    if (pScr == 2) { rareDraw(); return; }
+    textFit(400, 46, 0.26f, COL(150,225,170), "QUADRADO: ITENS DO PERSONAGEM", 230.0f);
     static const int fk[4] = { 6, 7, 0, 1 };
     static const char *const fl[4] = { "ITEM", "ABA", "COMPRAR / USAR", "VOLTAR" };
     char buf[48];
@@ -9319,7 +9487,7 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
         {112, 126, 150, 62, 72, 94},
         {240, 90, 160, 168, 36, 100} };                /* 6 personagem: rosa */                 /* 5 opcoes: cinza-azulado */
     static const char *L1[7] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES", "CRIAR" };
-    static const char *L2[6] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "BONECO" };
+    static const char *L2[7] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "PERSONAGEM" };
     const unsigned char *c = CARD_C[it];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
     int k, nb = 6;
@@ -9353,7 +9521,7 @@ static void drawMenuScreen(void)
                                    "OUCA AS MUSICAS DO SEU PEN DRIVE",
                                    "GASTE SUAS MOEDAS: GIZ, BOLAS, RASTROS, EFEITOS E MOLDURAS",
                                    "SOM, MUSICA, VOLUME, EFEITOS E CREDITOS",
-                                   "MONTE O SEU BONECO: CHAPEU, ROUPA, CALCAO, SAPATO E CORES" };
+                                   "MONTE O SEU PERSONAGEM: CHAPEU, ROUPA, CALCAO, SAPATO E CORES" };
     char buf[48];
     float s1 = sinf(menuT * 0.05f), s2 = sinf(menuT * 0.05f + 2.1f);
 
@@ -9385,7 +9553,8 @@ static void drawMenuScreen(void)
         return;
     }
 
-    if (state == S_MENU && csEd) { uiTitle("MEU BONECO"); edDraw(); return; }
+    if (state == S_MENU && pScr == 1) { statsDraw(); return; }
+    if (state == S_MENU && csEd) { uiTitle("MEU PERSONAGEM"); edDraw(); return; }
 
     drawMenuTop();
 
@@ -9453,6 +9622,7 @@ static void drawMenuScreen(void)
 
         rect(36, 392, 604, 393, CA(80, 110, 100, 0x50));
         text(36, 400, 0.28f, COL(215,225,235), "CRIADOR: " GAME_AUTHOR);
+        textCF(320.0f, 366.0f, 0.3f, COL(150,225,170), "TRIANGULO: ESTATISTICAS E CONQUISTAS", 500.0f);
         sprintf(buf, "VERSAO %s", GAME_VERSION);
         text(604.0f - tw(0.28f, buf), 400, 0.28f, COL(215,225,235), buf);
         uiFoot(2, fk, fl);
@@ -10644,6 +10814,9 @@ int main(int argc, char *argv[])
         else switch (state) {
         case S_MENU:
             if (csEd) { edInput(pressed); break; }
+            if (pScr == 1) { if (pressed & (PAD_CIRCLE | PAD_TRIANGLE)) pScr = 0; break; }
+            prCheck();
+            if (pressed & PAD_TRIANGLE) { pScr = 1; break; }
             if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 6) % 7];
             if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 7];
             if (pressed & (PAD_CROSS | PAD_START)) {

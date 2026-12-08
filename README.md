@@ -5,9 +5,14 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
-## Personalizacao: MEU BONECO (novo)
-Na escolha de personagem, va em **MEU BONECO** e aperte **QUADRADO**: pele, cabelo, chapeu, roupa, calca/calcao, sapato, acessorios e cores. No editor, QUADRADO sorteia e X/O confirma.
-- A escolha nao e salva ao desligar o console; existe um boneco so (compartilhado entre os jogadores); sem taco nem mesa proprios
+## Estatisticas, itens raros e perfil salvo (novo)
+- **TRIANGULO** no menu principal: partidas, vitorias, derrotas, maior sequencia, torneios e 8 conquistas (conta o jogador 1; treino nao conta)
+- **QUADRADO** na LOJA: capacete, aureola, capa, coroa e roupa dourada
+- `mc0:8BALLREIS/perfil.sav` guarda o personagem, as opcoes, a camera, os itens raros e as estatisticas; moedas e itens da LOJA continuam em `loja.sav`
+
+## Personalizacao: MEU PERSONAGEM (novo)
+Na escolha de personagem, va em **MEU PERSONAGEM** e aperte **QUADRADO**: pele, cabelo, chapeu, roupa, calca/calcao, sapato, acessorios e cores. No editor, QUADRADO sorteia e X/O confirma.
+- Existe um boneco so (compartilhado entre os jogadores); sem taco nem mesa proprios
 - **Nao foi compilado nem testado no PS2**
 
 ## Habilidades e SO TACO PADRAO no BOT, 1v1 e torneio (novo)
