@@ -1599,6 +1599,20 @@ static void renderSkin(int id, int ox, int oy)
                         }
                     }
                 }
+                if (skinStyleEff == 5) {                             /* CHAMAS: base quente em degrade (vermelho > laranja > amarelo) */
+                    float h = (-y + 1.0f) * 0.5f, w2 = (h - 0.45f) * 1.9f;
+                    if (w2 < 0.0f) w2 = 0.0f; if (w2 > 1.0f) w2 = 1.0f;
+                    w2 *= 0.80f + 0.20f * sinf(atan2f(z, x) * 5.0f + id);
+                    cr = cr + (255.0f - cr) * w2; cg = cg + ((h > 0.8f ? 210.0f : 90.0f) - cg) * w2; cb = cb * (1.0f - w2) + 10.0f * w2;
+                } else if (skinStyleEff == 6) {                      /* OURO: tudo vira tons de ouro, numeros continuam escuros */
+                    float lum = (cr * 0.3f + cg * 0.59f + cb * 0.11f) / 255.0f;
+                    if (lum > 0.93f) { cr = 255; cg = 236; cb = 160; }
+                    else { cr = 120.0f + 135.0f * lum; cg = 85.0f + 125.0f * lum; cb = 10.0f + 50.0f * lum; }
+                } else if (skinStyleEff == 7) {                      /* GELO: tom azul-gelo com veios claros */
+                    float vn = 0.5f + 0.5f * sinf(x * 9.0f + y * 7.0f + z * 5.0f);
+                    cr = cr * 0.45f + 90.0f + 40.0f * vn; cg = cg * 0.45f + 130.0f + 30.0f * vn; cb = cb * 0.40f + 170.0f + 20.0f * vn;
+                    cr = fminf(cr, 255.0f); cg = fminf(cg, 255.0f); cb = fminf(cb, 255.0f);
+                }
                 if (skinStyleEff == 4) {                             /* BRILHO NO ESCURO: tons neon e branco esverdeado */
                     if (cr > 235 && cg > 235 && cb > 225) { cr = 175; cg = 255; cb = 195; }
                     else if (cr + cg + cb > 150) {
@@ -2898,25 +2912,31 @@ static void endTurn(int foul, int ownPocket)
 }
 
 /* ================= LOJA: moedas, itens e save no memory card ================= */
-#define SH_MAXI 24                                  /* maximo de itens por aba (a posse e um mascara de bits num int: ate 31) */
+#define SH_MAXI 31                                  /* maximo de itens por aba (a posse e um mascara de bits num int: ate 31) */
 typedef struct { const char *name; int price; const char *desc; } ShopItem;
 static const char *const SH_CATN[SH_CATS] = { "GIZ", "BOLAS", "RASTRO", "CACAPA", "TITULOS", "MOLDURAS" };
-static const int SH_N[SH_CATS] = { 16, 5, 5, 11, 24, 15 };
+static const int SH_N[SH_CATS] = { 22, 8, 10, 13, 31, 19 };
 static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
     { { "AZUL", 0, "O GIZ CLASSICO" }, { "VERDE", 80, "NUVEM DE PO VERDE" }, { "ROSA", 80, "NUVEM DE PO ROSA" },
       { "DOURADO", 200, "PO DOURADO COM BRILHOS" }, { "ROXO MAGICO", 150, "PO MAGICO COM FAISCAS" }, { "ARCO-IRIS", 300, "MUDA DE COR O TEMPO TODO" },
       { "VERMELHO", 80, "GIZ VERMELHO VIVO" }, { "LARANJA", 80, "GIZ LARANJA" }, { "CIANO", 100, "GIZ CIANO BRILHANTE" },
       { "VERDE ACIDO", 120, "PO VERDE FLUORESCENTE" }, { "OBSIDIANA", 150, "GIZ PRETO COM PO ESCURO" }, { "PRATA", 200, "GIZ PRATEADO COM BRILHO" },
       { "VINHO", 120, "GIZ VINHO ELEGANTE" }, { "NEVE", 150, "GIZ BRANCO COMO NEVE" },
-      { "FOGO", 350, "CHAMAS: VERMELHO, LARANJA E AMARELO" }, { "GALAXIA", 400, "AZUL, ROXO E ROSA DO ESPACO" } },
+      { "FOGO", 350, "CHAMAS: VERMELHO, LARANJA E AMARELO" }, { "GALAXIA", 400, "AZUL, ROXO E ROSA DO ESPACO" },
+      { "AMARELO", 100, "GIZ AMARELO LIMAO" }, { "MARINHO", 120, "GIZ AZUL MARINHO PROFUNDO" }, { "TURQUESA", 120, "GIZ TURQUESA TROPICAL" },
+      { "LILAS", 100, "GIZ LILAS SUAVE" }, { "BRONZE", 150, "GIZ BRONZE METALICO" }, { "CORAL", 100, "GIZ CORAL VIBRANTE" } },
     { { "CLASSICAS", 0, "AS BOLAS DE SEMPRE" }, { "CAVEIRA", 250, "CAVEIRINHAS NAS BOLAS" }, { "PLANETAS", 250, "FAIXAS E ANEIS DE PLANETA" },
-      { "FRUTAS", 200, "SEMENTES DE FRUTA NA CASCA" }, { "BRILHO NO ESCURO", 300, "BOLAS NEON QUE BRILHAM" } },
+      { "FRUTAS", 200, "SEMENTES DE FRUTA NA CASCA" }, { "BRILHO NO ESCURO", 300, "BOLAS NEON QUE BRILHAM" },
+      { "CHAMAS", 300, "BOLAS COM LABAREDAS NA BASE" }, { "OURO", 400, "BOLAS DOURADAS E LUXUOSAS" }, { "GELO", 300, "BOLAS CONGELADAS AZUIS" } },
     { { "NENHUM", 0, "SEM RASTRO" }, { "FOGO", 150, "RASTRO DE FOGO ATRAS DA BOLA" }, { "GELO", 150, "RASTRO DE GELO ATRAS DA BOLA" },
-      { "NEON VERDE", 150, "RASTRO NEON ATRAS DA BOLA" }, { "ARCO-IRIS", 300, "RASTRO COLORIDO ATRAS DA BOLA" } },
+      { "NEON VERDE", 150, "RASTRO NEON ATRAS DA BOLA" }, { "ARCO-IRIS", 300, "RASTRO COLORIDO ATRAS DA BOLA" },
+      { "ROXO", 150, "RASTRO MAGICO ROXO" }, { "DOURADO", 250, "RASTRO DE OURO BRILHANTE" }, { "ROSA", 150, "RASTRO ROSA NEON" },
+      { "SANGUE", 200, "RASTRO VERMELHO ESCURO" }, { "GALAXIA", 350, "AZUL, ROXO E ROSA DO ESPACO" } },
     { { "PADRAO", 0, "SO A BOLA CAINDO" }, { "CONFETE", 120, "EXPLOSAO DE CONFETE" }, { "FOGO", 200, "EXPLOSAO DE FOGO" }, { "RAIO", 250, "UM RAIO CAI NA CACAPA" },
       { "ESTRELAS", 200, "CHUVA DE ESTRELAS DOURADAS" }, { "CORACOES", 200, "CORACOES SOBEM DA CACAPA" }, { "GELO", 250, "CACOS DE GELO VOANDO" },
       { "MOEDAS", 300, "MOEDAS PULANDO PARA FORA" }, { "BOLHAS", 150, "BOLHAS SOBEM DA CACAPA" },
-      { "FOGOS", 400, "FOGOS DE ARTIFICIO COLORIDOS" }, { "MAGIA", 350, "FAISCAS MAGICAS GIRANDO" } },
+      { "FOGOS", 400, "FOGOS DE ARTIFICIO COLORIDOS" }, { "MAGIA", 350, "FAISCAS MAGICAS GIRANDO" },
+      { "NEVE", 200, "FLOCOS DE NEVE CAINDO" }, { "SANGUE", 300, "RESPINGOS DE SANGUE" } },
     { { "NENHUM", 0, "SEM TITULO NO PLACAR" }, { "NOVATO", 30, "PARA QUEM ESTA COMECANDO" }, { "TUBARAO", 150, "O TERROR DA MESA" },
       { "MESTRE DAS CACAPAS", 300, "NINGUEM ENCACAPA COMO VOCE" }, { "REI DA SINUCA", 500, "O TITULO DOS CAMPEOES" }, { "LENDA", 800, "SO OS MELHORES USAM" },
       /* titulos dos PERSONAGENS (frase de cada um), do mais comum ao mais raro. Sempre no FIM da lista: o save guarda o numero do item */
@@ -2929,13 +2949,20 @@ static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
       { "NOITE ETERNA", 400, "VAMPIRO: A NOITE E MINHA" }, { "ABRACADABRA", 400, "MAGO: UM TOQUE E A BOLA CAI" },
       { "HO HO HO", 400, "PAPAI NOEL: HO HO HO! FELIZ NATAL" }, { "HORA CERTA", 400, "MESTRE DO TEMPO: SEMPRE NA HORA H" },
       { "ODEIO NATAL", 600, "GRINCH: VOU ROUBAR AS SUAS BOLAS" }, { "ESTA PRESO", 600, "POLICIAL: MAO NA MESA, VOCE ESTA PRESO" },
-      { "SETE PALMOS", 900, "COVEIRO: SUAS BOLAS VAO PARA A COVA" } },
+      { "SETE PALMOS", 900, "COVEIRO: SUAS BOLAS VAO PARA A COVA" },
+      /* titulos novos: sempre no FIM da lista (o save guarda o numero do item) */
+      { "SORTUDO", 120, "ATE A BOLA 8 TE AJUDA" }, { "PROFISSIONAL", 250, "TACADA DE QUEM VIVE DISSO" },
+      { "CRAQUE DA MESA", 300, "TODO MUNDO TEM MEDO" }, { "INVICTO", 450, "NINGUEM TE VENCE" },
+      { "CAMPEAO", 600, "O MELHOR DO TORNEIO" }, { "REI DO EFEITO", 700, "A BRANCA OBEDECE VOCE" },
+      { "IMBATIVEL", 1000, "O TITULO MAIS RARO DA LOJA" } },
     { { "NENHUMA", 0, "PAINEL SEM MOLDURA" }, { "DOURADA", 150, "MOLDURA DE OURO" }, { "NEON AZUL", 200, "MOLDURA NEON PULSANDO" },
       { "FOGO", 300, "MOLDURA COM CHAMAS" }, { "GELO", 300, "MOLDURA COM GELO" }, { "ARCO-IRIS", 500, "MOLDURA QUE MUDA DE COR" },
       { "ROSA NEON", 200, "NEON ROSA PULSANDO" }, { "VERDE NEON", 200, "NEON VERDE PULSANDO" }, { "ROXA", 350, "FAISCAS MAGICAS CORRENDO" },
       { "NATAL", 350, "PISCA-PISCA VERMELHO, VERDE E BRANCO" }, { "CORACOES", 300, "CORACOES PULSANDO NOS CANTOS" },
       { "ESTRELAS", 350, "ESTRELINHAS PISCANDO" }, { "ELETRICA", 450, "RAIOS CORRENDO NA BORDA" },
-      { "SANGUE", 450, "PINGOS DE SANGUE ESCORRENDO" }, { "PRATA", 500, "METAL COM BRILHO CORRENDO" } },
+      { "SANGUE", 450, "PINGOS DE SANGUE ESCORRENDO" }, { "PRATA", 500, "METAL COM BRILHO CORRENDO" },
+      { "LARANJA NEON", 200, "NEON LARANJA PULSANDO" }, { "CIANO NEON", 200, "NEON CIANO PULSANDO" },
+      { "DIAMANTE", 600, "BRILHOS DE DIAMANTE CORRENDO" }, { "VENENO", 450, "GOTAS VERDES ESCORRENDO" } },
 };
 
 #if USE_MEMCARD
@@ -8610,8 +8637,17 @@ static const u8 SH_CH2[8][4][3] = {      /* giz novos (itens 6 a 13): sombra, co
     { {70,8,30},    {150,25,60},  {215,90,120},  {240,130,160} },     /* 12 VINHO */
     { {150,160,175},{240,245,252},{255,255,255}, {255,255,255} } };   /* 13 NEVE */
 
+static const u8 SH_CH3[6][4][3] = {      /* giz novos (itens 16 a 21): sombra, cor, brilho, po */
+    { {120,110,0},  {245,225,40}, {255,248,140}, {255,250,170} },     /* 16 AMARELO */
+    { {4,12,60},    {20,50,140},  {90,120,215},  {130,160,240} },     /* 17 MARINHO */
+    { {0,80,80},    {30,190,170}, {120,235,215}, {160,245,230} },     /* 18 TURQUESA */
+    { {90,70,130},  {190,160,235},{225,205,252}, {236,222,255} },     /* 19 LILAS */
+    { {80,45,10},   {180,115,50}, {230,170,100}, {240,195,140} },     /* 20 BRONZE */
+    { {140,40,30},  {255,110,90}, {255,170,150}, {255,195,180} } };   /* 21 CORAL */
+
 static void chalkCol(int st, int k, int *r, int *gg, int *bb)
 {
+    if (st >= 16) { *r = SH_CH3[st - 16][k][0]; *gg = SH_CH3[st - 16][k][1]; *bb = SH_CH3[st - 16][k][2]; return; }
     if (st == 5) {                                       /* ARCO-IRIS: muda de cor sozinho */
         hue3(menuT * 0.02f + k * 0.05f, r, gg, bb);
         if (k == 0) { *r /= 3; *gg /= 3; *bb /= 3; }
@@ -8670,6 +8706,11 @@ static void trailDraw(int st, float x, float y, float vx, float vy)
         if (st == 1)      { rc = 255; gc = 210 - q * 22; bc = 30; }
         else if (st == 2) { rc = 150 + q * 5; gc = 225; bc = 255; }
         else if (st == 3) { rc = 80; gc = 255; bc = 120 + q * 4; }
+        else if (st == 5) { rc = 150 + q * 7; gc = 70 + q * 4; bc = 240; }
+        else if (st == 6) { rc = 255; gc = 235 - q * 12; bc = 60 + q * 6; }
+        else if (st == 7) { rc = 255; gc = 90 + q * 6; bc = 190; }
+        else if (st == 8) { rc = 190 - q * 8; gc = 8; bc = 18; }
+        else if (st == 9) hue3(0.62f + 0.14f * sinf(menuT * 0.05f + q * 0.7f), &rc, &gc, &bc);
         else              hue3(menuT * 0.03f + q * 0.07f, &rc, &gc, &bc);
         discN(x - ux * d, y - uy * d, rr, CA(rc, gc, bc, al), 10);
     }
@@ -8691,8 +8732,8 @@ static void pfxBurst(int kind, float x, float y)
     int i, n;
     Pfx *p;
     if (kind <= 0) return;
-    {   static const int NN[11] = { 0, 30, 24, 12, 16, 14, 22, 14, 16, 30, 26 };
-        n = NN[kind < 11 ? kind : 3];
+    {   static const int NN[13] = { 0, 30, 24, 12, 16, 14, 22, 14, 16, 30, 26, 24, 22 };
+        n = NN[kind < 13 ? kind : 3];
     }
     for (i = 0; i < n; i++) {
         float a = pfF() * 6.2831853f, sp;
@@ -8707,6 +8748,8 @@ static void pfxBurst(int kind, float x, float y)
             case 7:  p->vx = (pfF() - 0.5f) * 90.0f; p->vy = -90.0f - pfF() * 80.0f; p->life = p->max = 46 + pfRnd() % 20; break;                   /* MOEDAS */
             case 8:  p->x = x + (pfF() - 0.5f) * 16.0f; p->vx = (pfF() - 0.5f) * 30.0f; p->vy = -20.0f - pfF() * 30.0f; p->life = p->max = 46 + pfRnd() % 24; break;   /* BOLHAS */
             case 9:  sp = 60.0f + pfF() * 100.0f; p->vx = cosf(a) * sp; p->vy = sinf(a) * sp; p->life = p->max = 28 + pfRnd() % 14; break;          /* FOGOS */
+            case 11: p->x = x + (pfF() - 0.5f) * 30.0f; p->y = y - 20.0f - pfF() * 12.0f; p->vx = (pfF() - 0.5f) * 20.0f; p->vy = 12.0f + pfF() * 22.0f; p->life = p->max = 50 + pfRnd() % 25; break;   /* NEVE */
+            case 12: sp = 40.0f + pfF() * 110.0f; p->vx = cosf(a) * sp; p->vy = sinf(a) * sp - 30.0f; p->life = p->max = 26 + pfRnd() % 18; break;   /* SANGUE */
             default: sp = 20.0f + pfF() * 70.0f; p->vx = cosf(a) * sp; p->vy = sinf(a) * sp; p->life = p->max = 36 + pfRnd() % 20; break;          /* MAGIA */
             }
         }
@@ -8739,6 +8782,8 @@ static void pfxUpdate(void)
         else if (p->kind == 16) { p->vy += 1.5f; p->vx *= 0.98f; }                                      /* gelo cai */
         else if (p->kind == 17) { p->vy += 5.0f; p->vx *= 0.99f; }                                      /* moedas caem */
         else if (p->kind == 19) { p->vy += 1.2f; p->vx *= 0.985f; }                                     /* fogos */
+        else if (p->kind == 21) { p->vx += sinf(p->life * 0.25f + p->c) * 0.5f; }                        /* neve balanca */
+        else if (p->kind == 22) { p->vy += 4.0f; p->vx *= 0.985f; }                                      /* sangue cai */
         else if (p->kind == 20) { float c0 = cosf(0.09f), s0 = sinf(0.09f), ox = p->vx; p->vx = ox * c0 - p->vy * s0; p->vy = ox * s0 + p->vy * c0; }   /* magia gira */
     }
 }
@@ -8781,6 +8826,8 @@ static void pfxDraw(void)
             case 17: discN(p->x, p->y, 3.4f, CA(150, 100, 10, al), 8); discN(p->x, p->y, 2.6f, CA(255, 210, 50, al), 8); discN(p->x - 0.8f, p->y - 0.8f, 0.9f, CA(255, 250, 200, al), 4); break;   /* moeda */
             case 18: ringN(p->x, p->y, 2.5f + (1.0f - t) * 2.5f, 1.0f, 10, CA(190, 230, 255, al)); discN(p->x - 1.0f, p->y - 1.0f, 0.7f, CA(255, 255, 255, al), 4); break;   /* bolha */
             case 19: line(p->x, p->y, p->x - p->vx * 0.06f, p->y - p->vy * 0.06f, hueCol(p->c * 0.0043f + menuT * 0.01f, al)); discN(p->x, p->y, 1.4f, CA(255, 255, 220, al), 6); break;   /* fogos de artificio */
+            case 21: star4(p->x, p->y, 1.6f + 1.6f * t, CA(240, 250, 255, al)); break;                                    /* floco de neve */
+            case 22: discN(p->x, p->y, 1.6f + 2.2f * t, CA(175, 10, 22, al), 8); break;                                  /* gota de sangue */
             default: discN(p->x, p->y, 3.0f * t + 1.0f, CA(150, 80, 230, al / 2), 8); star4(p->x, p->y, 1.8f + 2.0f * t, CA(215, 160, 255, al)); break;   /* magia */
             }
         } else {                                         /* anel de clarao */
@@ -8789,6 +8836,7 @@ static void pfxDraw(void)
             else if (p->c == 4 || p->c == 7) rc = CA(255, 220, 80, (int)(0x90 * t));    /* estrelas, moedas */
             else if (p->c == 5) rc = CA(255, 120, 170, (int)(0x90 * t));           /* coracoes */
             else if (p->c == 10) rc = CA(190, 120, 255, (int)(0x90 * t));          /* magia */
+            else if (p->c == 12) rc = CA(190, 20, 30, (int)(0x90 * t));            /* sangue */
             else if (p->c == 9) rc = hueCol(menuT * 0.02f, (int)(0x90 * t));       /* fogos */
             else rc = CA(170, 210, 255, (int)(0x90 * t));                          /* raio, gelo, bolhas */
             ringN(p->x, p->y, 4.0f + (1.0f - t) * 26.0f, 2.0f, 20, rc);
@@ -8870,6 +8918,28 @@ static void shopFrameDraw(int st, float x1, float y1, float x2, float y2)
                 float fx = x1 + (x2 - x1) * (k + 0.5f) / 9.0f, ln = 3.0f + 6.0f * (0.5f + 0.5f * sinf(menuT * 0.05f + k * 2.1f));
                 rect(fx - 1.2f, y2, fx + 1.2f, y2 + ln, CA(175, 10, 22, 0xd0));
                 discN(fx, y2 + ln, 2.0f, CA(175, 10, 22, 0xd0), 8);
+            }
+            break;
+        case 15: case 16: {                              /* LARANJA NEON / CIANO NEON */
+            int r = st == 15 ? 255 : 40, g = st == 15 ? 140 : 235, b = st == 15 ? 30 : 255;
+            frameR(x1 - 2, y1 - 2, x2 + 2, y2 + 2, 2.0f, CA(r, g, b, 0x70 + (int)(0x50 * pul)));
+            frameR(x1 - 4, y1 - 4, x2 + 4, y2 + 4, 1.0f, CA((r + 255) / 2, (g + 255) / 2, (b + 255) / 2, 0x30 + (int)(0x30 * pul)));
+            break; }
+        case 17:                                         /* DIAMANTE: borda azul-gelo com brilhos cintilando */
+            frameR(x1 - 2, y1 - 2, x2 + 2, y2 + 2, 2.0f, CA(170, 225, 255, 0xc0));
+            frameR(x1, y1, x2, y2, 1.0f, CA(255, 255, 255, 0x50));
+            for (k = 0; k < 6; k++) {
+                float tw2 = 0.5f + 0.5f * sinf(menuT * 0.14f + k * 1.7f);
+                frameP(x1 - 2, y1 - 2, x2 + 2, y2 + 2, menuT * 0.004f + k / 6.0f, &px, &py);
+                star4(px, py, 2.0f + 3.5f * tw2, CA(235, 250, 255, 0x80 + (int)(0x60 * tw2)));
+            }
+            break;
+        case 18:                                         /* VENENO: pingos verdes escorrendo */
+            frameR(x1 - 2, y1 - 2, x2 + 2, y2 + 2, 2.0f, CA(40, 150, 30, 0xd0));
+            for (k = 0; k < 9; k++) {
+                float fx = x1 + (x2 - x1) * (k + 0.5f) / 9.0f, ln = 3.0f + 6.0f * (0.5f + 0.5f * sinf(menuT * 0.05f + k * 2.1f));
+                rect(fx - 1.2f, y2, fx + 1.2f, y2 + ln, CA(110, 255, 60, 0xd0));
+                discN(fx, y2 + ln, 2.0f, CA(110, 255, 60, 0xd0), 8);
             }
             break;
         default:                                         /* 14 PRATA: metal com brilho correndo */
