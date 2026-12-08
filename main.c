@@ -2382,6 +2382,7 @@ static const char *abLabel(int ab)                    /* nome mostrado na tela (
 }
 
 #define CURSE_FAIL 35                                 /* % de chance da forca falhar sob a MALDICAO do mago */
+static int lineTrue;                                  /* tacada com mira de rebote: a branca rebate igual a linha */
 static void shoot(float p)
 {
     int cursedNow = curse[cur];                       /* MALDICAO do mago: vale so para esta tacada */
@@ -2398,6 +2399,7 @@ static void shoot(float p)
     gAtStart = grp[cur];
     startOwnLeft = gAtStart >= 0 ? countGroup(gAtStart) : 99;
     hitX = b[0].x; hitY = b[0].y; hitCue = curCue();
+    lineTrue = !isBot() && (hk || hitCue == CUE_SNIPER || hitCue == CUE_SECRETO || CUES[hitCue].aim >= 100);
     if (!isBot()) {                                   /* giz: ponta sem giz escorrega e a tacada sai torta */
         float miss = hk ? 0.0f : (1.0f - ch) * 0.045f, dev = ((int)(rnd() % 2001) - 1000) / 1000.0f;
         if (hk) { }
@@ -2713,19 +2715,19 @@ static int stepPhysics(float dt)
            fundo na boca e tenta sair pelo lado, bate na "quina" (jaw) em vez de ser jogada de volta */
         if (b[i].x < TX0+R && !(inMouth && mdy < mpr)) {
             if (inMouth && TX0+R - b[i].x > 2.0f) jawHit(&b[i], 0, mpy, mpr);
-            else { b[i].x = TX0+R; if (b[i].vx < 0) { wl = 1; b[i].vx = -b[i].vx * cushionE(b[i].vx); b[i].vy *= 0.985f; } }
+            else { b[i].x = TX0+R; if (b[i].vx < 0) { float e = cushionE(b[i].vx); wl = 1; b[i].vx = -b[i].vx * e; b[i].vy *= (i == 0 && lineTrue && firstHit < 0 && spinCur == 0.0f) ? e : 0.985f; } }
         }
         if (b[i].x > TX1-R && !(inMouth && mdy < mpr)) {
             if (inMouth && b[i].x - (TX1-R) > 2.0f) jawHit(&b[i], 0, mpy, mpr);
-            else { b[i].x = TX1-R; if (b[i].vx > 0) { wl = 1; b[i].vx = -b[i].vx * cushionE(b[i].vx); b[i].vy *= 0.985f; } }
+            else { b[i].x = TX1-R; if (b[i].vx > 0) { float e = cushionE(b[i].vx); wl = 1; b[i].vx = -b[i].vx * e; b[i].vy *= (i == 0 && lineTrue && firstHit < 0 && spinCur == 0.0f) ? e : 0.985f; } }
         }
         if (b[i].y < TY0+R && !(inMouth && mdx < mpr)) {
             if (inMouth && TY0+R - b[i].y > 2.0f) jawHit(&b[i], 1, mpx, mpr);
-            else { b[i].y = TY0+R; if (b[i].vy < 0) { wl = 1; b[i].vy = -b[i].vy * cushionE(b[i].vy); b[i].vx *= 0.985f; } }
+            else { b[i].y = TY0+R; if (b[i].vy < 0) { float e = cushionE(b[i].vy); wl = 1; b[i].vy = -b[i].vy * e; b[i].vx *= (i == 0 && lineTrue && firstHit < 0 && spinCur == 0.0f) ? e : 0.985f; } }
         }
         if (b[i].y > TY1-R && !(inMouth && mdx < mpr)) {
             if (inMouth && b[i].y - (TY1-R) > 2.0f) jawHit(&b[i], 1, mpx, mpr);
-            else { b[i].y = TY1-R; if (b[i].vy > 0) { wl = 1; b[i].vy = -b[i].vy * cushionE(b[i].vy); b[i].vx *= 0.985f; } }
+            else { b[i].y = TY1-R; if (b[i].vy > 0) { float e = cushionE(b[i].vy); wl = 1; b[i].vy = -b[i].vy * e; b[i].vx *= (i == 0 && lineTrue && firstHit < 0 && spinCur == 0.0f) ? e : 0.985f; } }
         }
 #if KN_ON
         if (!air && pockMul <= 1.0f) {                    /* quinas das cacapas (CHAMINE abre as cacapas: ai nao tem quina) */
@@ -5660,10 +5662,16 @@ static void drawGuide(void)
         }
 
         /* tabela: cacapa encerra; senao quica e continua */
-        if (nearPocket(gx, gy) >= 0) {
-            int pk = nearPocket(gx, gy);
+        {
+          int pk = -1, k;
+          for (k = 0; k < 6; k++) {                     /* mesma abertura de tabela que a fisica usa */
+              float ex2 = gx - PX[k], ey2 = gy - PY[k], prc = PRC[k] * tabPock();
+              if (ex2*ex2 + ey2*ey2 < (prc + R) * (prc + R) && fabsf(wall == 1 ? ey2 : ex2) < prc) pk = k;
+          }
+          if (pk >= 0) {
             ringN(PX[pk], PY[pk], PR[pk] + 2.0f, 2.0f, 24, CA(255, 90, 80, 0x78));
             return;
+          }
         }
         if (wall == 1) dx = -dx; else dy = -dy;
         cx = gx; cy = gy;
