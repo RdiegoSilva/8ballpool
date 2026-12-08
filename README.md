@@ -5,6 +5,11 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Personalizacao: MEU BONECO (novo)
+Na escolha de personagem, va em **MEU BONECO** e aperte **QUADRADO**: pele, cabelo, chapeu, roupa, calca/calcao, sapato, acessorios e cores. No editor, QUADRADO sorteia e X/O confirma.
+- A escolha nao e salva ao desligar o console; existe um boneco so (compartilhado entre os jogadores); sem taco nem mesa proprios
+- **Nao foi compilado nem testado no PS2**
+
 ## Habilidades e SO TACO PADRAO no BOT, 1v1 e torneio (novo)
 Na **etapa 1 (Partida)** de JOGAR e do TORNEIO aparecem duas regras, iguais nos tres modos:
 - **HABILIDADES** (LIGADAS/DESLIGADAS): agora vale **tambem contra o BOT** (antes so no versus e no torneio). Desligadas, ninguem usa poderes: nem voce nem o BOT (a dificuldade **Mestre** joga como o Profissional, sem tacos nem poderes). O **Modo Treino** continua com tudo liberado

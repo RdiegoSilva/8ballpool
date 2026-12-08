@@ -6327,14 +6327,15 @@ static void tri(float x1, float y1, float x2, float y2, float x3, float y3, u64 
 }
 
 /* ---------- caricaturas (10 personagens, desenhadas com formas) ---------- */
-#define NCHARS 18
+#define NCHARS 19
+#define CH_MEU 18                    /* personagem criado pelo jogador */
 #define CPI 3.14159265f
 static const char *CHAR_NAME[NCHARS] = { "PINGUIM", "ROBO", "PIRATA", "NINJA", "ALIEN",
-                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL" };
+                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL", "MEU BONECO" };
 
 /* kit de cada personagem (para o modo historia e para o catalogo): taco e mesa. -1 = nao tem */
-static const int CHAR_CUE[NCHARS] = {  7, 27, 11, 10, 26, 12, 14, 28,  6, 29, 17, 16, 15, 18, 24, 25, 30, 31 };
-static const int CHAR_TAB[NCHARS] = {  8,  6,  2,  5,  9, 15, 18, 16,  7, 13, 21, 20, 19, 22, 23, 24, 25, 26 };
+static const int CHAR_CUE[NCHARS] = {  7, 27, 11, 10, 26, 12, 14, 28,  6, 29, 17, 16, 15, 18, 24, 25, 30, 31, -1 };
+static const int CHAR_TAB[NCHARS] = {  8,  6,  2,  5,  9, 15, 18, 16,  7, 13, 21, 20, 19, 22, 23, 24, 25, 26, -1 };
 static int cueChar(int c) { int i; for (i = 0; i < NCHARS; i++) if (CHAR_CUE[i] == c) return i; return -1; }
 static int effTable(void) { if (tableAuto && CHAR_TAB[charSel[0]] >= 0) return CHAR_TAB[charSel[0]]; return tableRandom ? (menuT / 150) % NTABLES : tableSel; }
 
@@ -6618,6 +6619,53 @@ static void faceR(PRgb sk, PRgb iris, PRgb brow, PRgb lip, float jaw)
     mouthR(6.8f, 2.7f, lip);
 }
 
+/* ---------- PERSONALIZACAO (MEU BONECO) ---------- */
+enum { P_PELE, P_CABELO, P_CORCAB, P_CHAPEU, P_CORCHAP, P_ROUPA, P_CORROUPA, P_CALCA, P_CORCALCA, P_SAPATO, P_ACESS, P_N };
+static int meu[P_N] = { 1, 1, 0, 1, 0, 0, 1, 1, 5, 0, 0 };
+#define NCOR 10
+static const u8 MCOR[NCOR][3] = { {30,28,34}, {200,48,48}, {50,100,200}, {50,150,80}, {235,190,50}, {70,80,110}, {232,232,228}, {130,70,170}, {235,120,40}, {230,110,160} };
+static const u8 MPELE[5][3] = { {245,208,178}, {224,170,128}, {184,128,88}, {136,88,60}, {90,58,42} };
+static PRgb mcor(int i) { return PRGB(MCOR[i][0], MCOR[i][1], MCOR[i][2]); }
+
+static void drawMeu(void)
+{
+    int k;
+    PRgb sk = PRGB(MPELE[meu[P_PELE]][0], MPELE[meu[P_PELE]][1], MPELE[meu[P_PELE]][2]);
+    PRgb hr = mcor(meu[P_CORCAB]), hc = mcor(meu[P_CORCHAP]), top = mcor(meu[P_CORROUPA]), pc = mcor(meu[P_CORCALCA]);
+    PRgb WH = PRGB(236, 234, 228), K = PRGB(18, 18, 22), GOLD = PRGB(214, 176, 70);
+    PRgb sh = mcor(meu[P_SAPATO] == 1 ? 6 : (meu[P_SAPATO] == 2 ? 1 : 0));
+    int calcao = meu[P_CALCA] == 1;
+    bodyR(top, rdk(top, 0.65f), calcao ? sk : pc, sh, sk, 1.0f, 0);
+    if (cFull && calcao) for (k = -1; k <= 1; k += 2) lB(k * 6.5f, 56.0f, k * 8.0f, 82.0f, 11.5f, pc);
+    if (cFull && meu[P_SAPATO] == 2) for (k = -1; k <= 1; k += 2) lB(k * 9.2f, 100.0f, k * 10.2f, 113.0f, 9.0f, sh);   /* botas */
+    if (meu[P_ROUPA] == 1) for (k = 0; k < 3; k++) lR(-12.0f, 20.0f + k * 8.0f, 12.0f, 23.0f + k * 8.0f, WH);          /* listrada */
+    if (meu[P_ROUPA] == 2) {                                                                                           /* terno */
+        POLY(WH, 0, -5.0f, 15.5f, 5.0f, 15.5f, 0.0f, 32.0f);
+        lT(-1.8f, 17.0f, 1.8f, 17.0f, 0.0f, 29.0f, PRGB(160, 30, 40));
+    }
+    if (meu[P_ACESS] == 3) { lB(-6.0f, 14.0f, 0.0f, 23.0f, 1.3f, GOLD); lB(6.0f, 14.0f, 0.0f, 23.0f, 1.3f, GOLD); lD(0.0f, 24.0f, 2.4f, GOLD); }   /* corrente */
+    setHead(1);
+    if (meu[P_CABELO] == 2) { lE(-9.4f, 5.0f, 3.2f, 10.0f, hr); lE(9.4f, 5.0f, 3.2f, 10.0f, hr); }                     /* comprido */
+    faceR(sk, PRGB(70, 44, 24), meu[P_CABELO] ? hr : rdk(sk, 0.5f), PRGB(160, 86, 80), 1.0f);
+    if (meu[P_CABELO] == 1 || meu[P_CABELO] == 2) POLY(hr, 0, -10.0f, -3.0f, -8.0f, -11.0f, 0.0f, -13.5f, 8.0f, -11.0f, 10.0f, -3.0f, 6.0f, -8.0f, 0.0f, -7.0f, -6.0f, -8.0f);
+    if (meu[P_CABELO] == 3) POLY(hr, 0, -3.0f, -9.0f, -2.0f, -18.0f, 0.0f, -21.0f, 2.0f, -18.0f, 3.0f, -9.0f);          /* moicano */
+    if (meu[P_CABELO] == 4) for (k = -2; k <= 2; k++) lD(k * 4.4f, -10.5f + (k < 0 ? -k : k) * 1.4f, 4.0f, hr);        /* black power */
+    if (meu[P_ACESS] == 1) { for (k = -1; k <= 1; k += 2) lE(k * 3.7f, -2.6f, 3.2f, 2.4f, K); lB(-9.4f, -3.2f, 9.4f, -3.2f, 0.9f, K); }          /* oculos escuros */
+    if (meu[P_ACESS] == 2) POLY(hr, 1, 0.0f, 4.8f, 3.6f, 4.0f, 7.0f, 6.0f, 5.6f, 7.6f, 3.0f, 6.6f, 0.0f, 6.8f);        /* bigode */
+    if (meu[P_ACESS] == 4) { lD(-9.6f, 4.4f, 1.5f, GOLD); lD(9.6f, 4.4f, 1.5f, GOLD); }                                 /* brincos */
+    switch (meu[P_CHAPEU]) {
+    case 1: POLY(hc, 0, -10.0f, -6.0f, -8.0f, -13.0f, 0.0f, -15.5f, 8.0f, -13.0f, 10.0f, -6.0f);                        /* bone */
+            lE(6.0f, -6.4f, 9.0f, 1.8f, rdk(hc, 0.75f)); break;
+    case 2: lE(0.0f, -8.0f, 13.0f, 2.2f, hc); POLY(hc, 0, -8.0f, -8.5f, -8.0f, -23.0f, 8.0f, -23.0f, 8.0f, -8.5f);      /* cartola */
+            lR(-8.0f, -12.5f, 8.0f, -10.0f, GOLD); break;
+    case 3: lE(0.0f, -7.0f, 19.0f, 3.0f, hc); POLY(hc, 0, -9.0f, -7.5f, -7.0f, -17.0f, 7.0f, -17.0f, 9.0f, -7.5f); break; /* cowboy */
+    case 4: POLY(GOLD, 0, -8.5f, -8.0f, -9.5f, -18.0f, -4.5f, -13.0f, 0.0f, -20.0f, 4.5f, -13.0f, 9.5f, -18.0f, 8.5f, -8.0f); /* coroa */
+            lD(0.0f, -11.0f, 1.6f, mcor(1)); break;
+    case 5: POLY(hc, 0, -10.0f, -5.0f, -8.5f, -13.0f, 0.0f, -16.0f, 8.5f, -13.0f, 10.0f, -5.0f);                        /* gorro */
+            lR(-10.0f, -8.0f, 10.0f, -5.0f, WH); lD(0.0f, -17.0f, 3.0f, WH); break;
+    }
+}
+
 static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, int full);
 static void drawChar(int id, float cx, float cy, float s, int mood, int t, int full)
 {
@@ -6638,6 +6686,7 @@ static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, in
     PRgb K = PRGB(18, 18, 22), WH = PRGB(236, 234, 228), GOLD = PRGB(206, 168, 66), LEA = PRGB(78, 52, 34);
     personBegin(full, cx, cy, s, mood, t);
     switch (((id % NCHARS) + NCHARS) % NCHARS) {
+    case CH_MEU: drawMeu(); break;
     case 2: {   /* PIRATA */
         PRgb sk = PRGB(204, 152, 112), coat = PRGB(112, 40, 42), coatD = PRGB(70, 24, 28), hat = PRGB(30, 27, 32), hr = PRGB(52, 36, 28);
         if (full) lB(-19.0f, 52.0f, -27.0f, 74.0f, 2.4f, PRGB(150, 150, 158));     /* espada */
@@ -6998,7 +7047,7 @@ static u64 rarCol(int r)
 }
 /* ULTRA LENDARIO: Coveiro e Chapolin | LENDARIO: Grinch e Policial | MISTICO: Vampiro, Mago, Papai Noel e Mestre do Tempo | EPICO: Hacker, Poseidon e Gato |
    SUPER RARO: Viking, Ninja e Pirata | RARO: Pinguim, Robo, Alien e Cowboy */
-static const int CHAR_RAR[NCHARS] = { 0, 0, 1, 1, 0, 0, 3, 3, 1, 2, 5, 2, 3, 3, 4, 2, 5, 4 };
+static const int CHAR_RAR[NCHARS] = { 0, 0, 1, 1, 0, 0, 3, 3, 1, 2, 5, 2, 3, 3, 4, 2, 5, 4, 0 };
 
 /* catalogo: ordem das fichas, por categoria (padrao, paises e depois os tacos de personagem por raridade) */
 static const int CAT[NCUES] = { 0, 1, 2, 3, 4, 5, 8, 9,   13, 19, 20, 21, 22, 23,   7, 12, 26, 27,   11, 10, 6,   16, 18, 25, 29,   14, 15, 28,   24, 31,   30, 17 };
@@ -7868,11 +7917,25 @@ static void csApply(int pl)                           /* aplica a casa do cursor
         charSel[1] = c;
     }
 }
+static int csEd, csEdLin;                              /* editor aberto e linha atual */
+static const int MMAX[P_N] = { 5, 5, NCOR, 6, NCOR, 3, NCOR, 2, NCOR, 3, 5 };
+static void edInput(u32 pr)
+{
+    int k, d = ((pr & PAD_RIGHT) ? 1 : 0) - ((pr & PAD_LEFT) ? 1 : 0);
+    if (pr & PAD_UP)   csEdLin = (csEdLin + P_N - 1) % P_N;
+    if (pr & PAD_DOWN) csEdLin = (csEdLin + 1) % P_N;
+    if (d) meu[csEdLin] = (meu[csEdLin] + d + MMAX[csEdLin]) % MMAX[csEdLin];
+    if (pr & PAD_SQUARE) for (k = 0; k < P_N; k++) meu[k] = (int)(rnd() % MMAX[k]);
+    if (pr & (PAD_CROSS | PAD_CIRCLE | PAD_START)) csEd = 0;
+}
+
 static void csInput(u32 pr)
 {
     int pl, dx = ((pr & PAD_RIGHT) ? 1 : 0) - ((pr & PAD_LEFT) ? 1 : 0), dy = ((pr & PAD_DOWN) ? 1 : 0) - ((pr & PAD_UP) ? 1 : 0);
     csEnsure();
     pl = csChooser();
+    if (csEd) { edInput(pr); return; }
+    if ((pr & PAD_SQUARE) && csStage < 2 && csPos < NCHARS && csOrd[csPos] == CH_MEU && !csTaken(pl, csPos)) { csApply(pl); csEd = 1; csEdLin = 0; return; }
     if (pr & PAD_L1) { setStep = 0; setSel = 0; return; }
     if (pr & (PAD_R1 | PAD_START)) { setStep = 2; setSel = 0; return; }
     if (pr & PAD_CIRCLE) {                                      /* O: destrava o ultimo jogador (no comeco, volta uma etapa) */
@@ -8099,6 +8162,42 @@ static void csPed(int pl, float px)                               /* pedestal: o
     text(px - tw(0.24f, st) * 0.5f, 412.0f, 0.24f, sc, st);
 }
 
+static void edDraw(void)
+{
+    static const char *const LB[P_N] = { "PELE", "CABELO", "COR DO CABELO", "CHAPEU", "COR DO CHAPEU", "ROUPA", "COR DA ROUPA", "PARTE DE BAIXO", "COR DE BAIXO", "SAPATO", "ACESSORIO" };
+    static const char *const COR[NCOR] = { "PRETO", "VERMELHO", "AZUL", "VERDE", "AMARELO", "MARINHO", "BRANCO", "ROXO", "LARANJA", "ROSA" };
+    static const char *const CAB[5] = { "CARECA", "CURTO", "COMPRIDO", "MOICANO", "BLACK POWER" };
+    static const char *const CHA[6] = { "NENHUM", "BONE", "CARTOLA", "COWBOY", "COROA", "GORRO" };
+    static const char *const ROU[3] = { "CAMISETA", "LISTRADA", "TERNO" };
+    static const char *const BAI[2] = { "CALCA", "CALCAO" };
+    static const char *const SAP[3] = { "SOCIAL", "TENIS", "BOTA" };
+    static const char *const ACE[5] = { "NENHUM", "OCULOS ESCUROS", "BIGODE", "CORRENTE", "BRINCOS" };
+    char buf[48];
+    int i;
+    panel(40, 68, 600, 392);
+    for (i = 0; i < P_N; i++) {
+        float y = 80.0f + i * 25.0f;
+        const char *v = COR[0];
+        u64 c = i == csEdLin ? COL(255,215,60) : COL(190,200,215);
+        switch (i) {
+        case P_PELE: sprintf(buf, "< TOM %d >", meu[i] + 1); break;
+        case P_CABELO: v = CAB[meu[i]]; break;
+        case P_CHAPEU: v = CHA[meu[i]]; break;
+        case P_ROUPA:  v = ROU[meu[i]]; break;
+        case P_CALCA:  v = BAI[meu[i]]; break;
+        case P_SAPATO: v = SAP[meu[i]]; break;
+        case P_ACESS:  v = ACE[meu[i]]; break;
+        default:       v = COR[meu[i]]; break;
+        }
+        if (i != P_PELE) sprintf(buf, "< %s >", v);
+        if (i == csEdLin) rect(48, y - 4, 400, y + 17, CA(255, 255, 255, 0x18));
+        text(56, y, 0.32f, c, LB[i]);
+        textFit(230, y, 0.32f, c, buf, 165.0f);
+    }
+    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.25f, 0, menuT, 1); charOln = 0;
+    textFit(56, 366, 0.30f, COL(150,225,170), "DIRECIONAL: MUDAR   QUADRADO: SORTEAR   X / O: PRONTO", 520.0f);
+}
+
 static void drawCharSelect(void)
 {
     const float tw0 = 62.0f, th0 = 50.0f, gx = 12.0f, gy = 8.0f;
@@ -8106,6 +8205,7 @@ static void drawCharSelect(void)
     char buf[96];
     int i, ch = csChooser();
     csEnsure();
+    if (csEd) { edDraw(); return; }
     for (i = 0; i < CS_COLS * CS_ROWS; i++)
         csTile(i, x0 + (i % CS_COLS) * (tw0 + gx), y0 + (i / CS_COLS) * (th0 + gy));
     /* faixa de informacao (estilo letreiro) */
@@ -8122,6 +8222,7 @@ static void drawCharSelect(void)
         if (sl == CS_RND)        sprintf(buf, "J%d: ALEATORIO - SORTEIA UM PERSONAGEM NA HORA DE JOGAR", ch + 1);
         else if (sl > CS_RND)    sprintf(buf, "EM BREVE");
         else if (csTaken(ch, sl)) sprintf(buf, "%s ESTA EM USO PELO JOGADOR %d", CHAR_NAME[id], 2 - ch);
+        else if (id == CH_MEU) sprintf(buf, "MEU BONECO - APERTE QUADRADO PARA PERSONALIZAR");
         else sprintf(buf, "%s - %s - TACO: %s - MESA: %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]],
                      CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO", CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
         textFit(320.0f - 300.0f, 248.0f, 0.32f, (sl < CS_RND && !csTaken(ch, sl)) ? rarCol(CHAR_RAR[id]) : COL(255,150,130), buf, 600.0f);
@@ -8241,7 +8342,7 @@ static void drawSetupScreen(void)
         static const int fk1[4] = { 7, 0, 1, 8 };
         static const char *const fl1[4] = { "MOVER", "CONFIRMAR", "VOLTAR", "ETAPA" };
         drawCharSelect();
-        uiFoot(4, fk1, fl1);
+        if (!csEd) uiFoot(4, fk1, fl1);
         return;
     }
     panel(60, 72, 580, y2);
