@@ -5,21 +5,30 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## RIVAL QUE APRENDE (novo)
+O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela na vez dele. Vale contra o BOT do nivel MEDIO para cima (nao no treino nem no 2 jogadores) e dura enquanto o console estiver ligado (**nao e salvo** no memory card).
+- **Poder favorito**: com 2 usos do mesmo poder ele anota ("O BOT ANOTOU: VOCE ADORA X"); com 4 ele aprende e esse poder passa a **demorar +1 tacada para voltar**
+- **Cacapa favorita**: com 4 bolas encacapadas e metade na mesma cacapa ele nota; com 6 bolas e 40% na mesma ele **blinda** a cacapa (anel vermelho, 15% menor nas suas tacadas)
+- **Quebra forte**: duas quebras com mais de 88% de forca e ele aprende a segurar o triangulo (sua quebra sai 8% mais fraca)
+- **Forca bruta**: com 8 tacadas e 60% delas acima de 90% de forca, a barra de forca fica 25% mais rapida
+- Um evento por tacada; a mensagem aparece quando comeca a jogada do BOT. Fica em `rvEval()`, `rvNotePower()` e nos ganchos de `startStrike()`, da fisica das cacapas e da barra de forca
+
 ## Modo SINUCA RUN (novo, roguelike)
-Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: QUADRADO no menu inicial** (a dica aparece embaixo dos cartoes).
+Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao SINUCA RUN no menu inicial** (o 2o da esquerda, depois de JOGAR; o atalho **QUADRADO** continua funcionando). Com o 8o cartao, os cartoes do menu ficaram mais estreitos (70 px).
 - **Corrida**: 3 vidas. Cada partida e **MINI** contra o BOT, com adversario e mesa sorteados. O nivel do BOT sobe a cada vitoria (Facil na 1a, ate o ultimo nivel na 6a em diante). Perdeu a partida = perde 1 vida; sem vidas = fim da corrida
 - **Cartas**: depois de cada vitoria, escolha 1 de 3 (esquerda/direita e X). As passivas ficam ate o fim da corrida: **CACAPAS GORDAS** (+20% nas suas tacadas), **RECARGA RAPIDA** (poderes recarregam 1 tacada mais rapido), **GIZ ETERNO**, **MOEDAS EM DOBRO**. **VIDA EXTRA** da 1 vida (maximo 5). As cartas de **TACO** (Ilusionista, Construtor, Policial, Coveiro, Chapolin, Gato, Mago) trocam o seu taco e, com ele, os poderes
 - **Regras da corrida**: o taco vem so das cartas (o SELECT fica bloqueado) e nao da para reiniciar a partida na pausa. Desistir pela pausa ou por START na tela de resultado nao da premio
 - **Premio**: no fim da corrida voce ganha **30 moedas por vitoria** (em dobro com a carta), alem das moedas normais de cada partida. O **recorde fica so na sessao** (nao e salvo no memory card, para nao mudar o formato do perfil.sav)
 - Fica em `runStart()`, `runNext()`, `runMatchEnd()` (chamada de `shopAward()`), `runBuildOffer()`, `runTake()` e `drawRunOverlay()` no `main.c`. Cartas em `RC_*`; ganchos em `curCue()`, `openCueMenu()` e `startStrike()`
 - Ao sair da corrida (`runLeave()`), o modo de jogo, o nivel do BOT, a mesa e o personagem 2 da tela de configuracao voltam ao que estavam
-- Ainda nao tem chefes (ideia: a cada 3 vitorias, uma regra de mesa maluca)
+- **CHEFES**: a cada 3 vitorias (partidas 4, 7, 10...) o adversario e um chefe, um nivel de BOT acima, anunciado na tela de cartas e no canto da partida. **O MURO**: 3 blocos duram a partida toda e so batem nas SUAS bolas. **O FANTASMA**: uma bola dele some na sua jogada e volta na vez dele. **O MAGO GELADO**: atrito baixissimo (`fricMul` 0.45) para todos. **O LADRAO**: rouba uma carta passiva sua (ou o taco, se nao tiver passiva) e devolve se voce vencer. Vencer o chefe da +1 vida. Fica em `runBoss`, `bossGhost()` e `runNext()`
+- O canto inferior esquerdo da partida mostra `RUN V<vitorias> VIDAS <n>` (`drawRunHud()`)
 - **Nao foi compilado nem testado no PS2**
 
 ## Personagem ILUSIONISTA e Construtor so contra o adversario (novo)
 **ILUSIONISTA** (lendario): novo personagem na escolha de personagem, com o taco **VARA MAGICA**. Na mira, **O** abre o seletor e passa **TROCA > CARTOLA > CORINGA > fechar** (a recarga e de `AB_COOL` tacadas, igual aos outros personagens, e vale para os tres poderes).
 - **TROCA**: a branca troca de lugar com uma bola **sua** e voce mira de la, na mesma tacada. **QUADRADO** escolhe a bola (comeca na sua bola mais longe da branca) e **X teleporta** (nao atira; depois, X de novo carrega a forca). Mesa aberta: qualquer bola, menos a 8. Nao vale em bola presa (algemas/corneta). Fica em `trocaDo()`, `ilCand()`, `ilNext()`, `ilBest()`
-- **CARTOLA**: uma bola do adversario **some da mesa** (nunca a bola 8) e **volta na jogada dele**, num ponto aleatorio longe das cacapas (minimo 75 px) e das outras bolas. **QUADRADO** troca o alvo. Enquanto some, nao existe para a fisica nem para a falta. Se voce joga de novo, ela continua fora ate a vez do adversario. Fica em `hatCand()`, `hatReturn()` (chamada junto do fim de jogada, ao lado dos blocos do Construtor)
+- **CARTOLA**: uma bola do adversario **some da mesa** (nunca a bola 8) e **volta na jogada dele**, num ponto aleatorio longe das cacapas (minimo 75 px) e das outras bolas. **QUADRADO** troca o alvo. Enquanto some, nao existe para a fisica nem para a falta. Se voce joga de novo, ela continua fora ate a vez do adversario. Fica em `hatCand()`, `hatReturn()` (chamada no fim do `endTurn()`, depois da troca de vez, para a bola voltar no inicio da jogada dele)
 - **CORINGA** (ideia minha, troque se quiser outro): a falta ou o suicidio da tacada e **perdoado** (usa o mesmo perdao do Gato, sem jogar de novo)
 - Variaveis: `ilSel`, `ilOpen`, `ilTgt`, `hatBall`, `hatOwner`. O taco e o indice 34 de `CUES` (aba LENDARIO do catalogo); o personagem e o 20 (`NCHARS` 21). O BOT nao usa os poderes do Ilusionista
 - **Nao foi compilado nem testado no PS2**, so conferido o equilibrio de chaves/parenteses no PC

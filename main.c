@@ -162,6 +162,17 @@ static const int RC_CUE[NRC] = { 0, 0, 0, 0, 0, 34, 33, 31, 30, 17, 29, 28 };
 static int runOn, runLives, runWin, runCards, runCue, runPick, runSel, runDead, runPrize, runBest, runOffer[3];
 static int runSaveGm, runSaveLvl, runSaveTab, runSaveOpp, runSaved;
 #define runHas(c) (runOn && (runCards & (1 << (c))))
+/* CHEFES do SINUCA RUN: a cada 3 vitorias o proximo adversario e um chefe com regra propria, anunciada antes da partida */
+#define NBOSS 4
+static const char *BOSS_NAME[NBOSS] = { "O MURO", "O FANTASMA", "O MAGO GELADO", "O LADRAO" };
+static const char *BOSS_RULE[NBOSS] = { "3 BLOCOS DURAM A PARTIDA TODA E SO BATEM EM VOCE", "UMA BOLA DELE SOME NA SUA JOGADA E VOLTA NA DELE",
+                                        "ATRITO BAIXISSIMO: AS BOLAS CORREM MUITO", "ROUBA UMA CARTA SUA (VOLTA SE VOCE VENCER)" };
+static int runBoss = -1, runStolen = -1, runStolenCue, runBossWon;
+/* RIVAL QUE APRENDE: o BOT anota os habitos do jogador (poder favorito, cacapa favorita, quebra forte, forca bruta), provoca e se defende.
+   A memoria dele vale enquanto o console estiver ligado (nao e salva no memory card) */
+static int rvShots, rvPots, rvBrute, rvHardBreaks, rvPock[6], rvPow[NAB], rvNoted[2], rvLearnAb, rvBlindPk = -1, rvBreakL, rvFastL;
+static char rvMsg[64];
+#define RV_ON() (mode == 0 && !training && botLevel >= 1 && cur == 0)
 static float blkX[BLK_MAX], blkY[BLK_MAX];
 static const int CN_KIND[2] = { AB_PAREDE, AB_ENTULHO };
 static const char *CN_NAME[2] = { "PAREDE", "ENTULHO" };
@@ -2697,6 +2708,31 @@ static const char *conWhy(int k)                      /* NULL = o poder pode ser
     return NULL;
 }
 
+static int hatCand(int k);
+static void rvNotePower(int ab) { if (RV_ON() && ab > 0 && ab < NAB) rvPow[ab]++; }
+static void rvEval(void)                              /* depois de cada tacada do jogador: anota, provoca e aprende (um evento por tacada) */
+{
+    int k, best = 0, bn = 0, bp = 0, pk;
+    if (!(mode == 0 && !training && botLevel >= 1)) return;
+    for (k = 1; k < NAB; k++) if (rvPow[k] > bn) { bn = rvPow[k]; best = k; }
+    for (pk = 1; pk < 6; pk++) if (rvPock[pk] > rvPock[bp]) bp = pk;
+    if (bn >= 2 && !rvNoted[0]) { rvNoted[0] = 1; sprintf(rvMsg, "O BOT ANOTOU: VOCE ADORA %s", AB_NAME[best]); }
+    else if (bn >= 4 && !rvLearnAb) { rvLearnAb = best; sprintf(rvMsg, "O BOT APRENDEU: %s DEMORA MAIS PARA VOLTAR", AB_NAME[best]); }
+    else if (rvPots >= 4 && rvPock[bp] * 2 >= rvPots && !rvNoted[1]) { rvNoted[1] = 1; strcpy(rvMsg, "O BOT NOTOU: SEMPRE NA MESMA CACAPA, NE?"); }
+    else if (rvPots >= 6 && rvPock[bp] >= 4 && rvPock[bp] * 100 >= rvPots * 40 && rvBlindPk < 0) { rvBlindPk = bp; strcpy(rvMsg, "O BOT BLINDOU A SUA CACAPA FAVORITA!"); }
+    else if (rvHardBreaks >= 2 && !rvBreakL) { rvBreakL = 1; strcpy(rvMsg, "O BOT APRENDEU A SEGURAR A SUA QUEBRA"); }
+    else if (rvShots >= 8 && rvBrute * 100 >= rvShots * 60 && !rvFastL) { rvFastL = 1; strcpy(rvMsg, "O BOT TE CONHECE: SEMPRE FORCA MAXIMA! BARRA RAPIDA"); }
+}
+static void bossGhost(void)                           /* CHEFE O FANTASMA: uma bola dele some na sua jogada e volta quando e a vez dele */
+{
+    int k, n = 0, pool[16];
+    for (k = 1; k < 16; k++) if (hatCand(k)) pool[n++] = k;
+    if (n <= 0) return;
+    k = pool[(int)(rnd() % (unsigned int)n)];
+    hatBall = k; hatOwner = 0; fxX = b[k].x; fxY = b[k].y;
+    b[k].in = 0; b[k].vx = b[k].vy = 0.0f; fallT[k] = 0; pocketed[k] = 0;
+    setmsg("CHEFE: UMA BOLA DELE SUMIU!");
+}
 static int validPlace(float x, float y);
 static int ilCand(int k)                              /* TROCA: bola SUA (mesa aberta: qualquer uma, menos a 8) que pode trocar de lugar com a branca */
 {
@@ -2773,7 +2809,8 @@ static void trocaDo(void)                             /* TROCA: a branca e a bol
     b[0].x = b[t].x; b[0].y = b[t].y;
     b[t].x = ax; b[t].y = ay;
     trocaT = 40;
-    abilCD[cur] = AB_COOL + 1;                        /* a recarga conta a partir da tacada que vem agora */
+    abilCD[cur] = AB_COOL + 1 + ((RV_ON() && rvLearnAb == AB_TROCA) ? 1 : 0);   /* a recarga conta a partir da tacada que vem agora (o rival aprendeu: +1) */
+    rvNotePower(AB_TROCA);
     abilArm = 0; ilOpen = 0; ilSel = 0;
     sprintf(tb, "TROCA COM A BOLA %d! MIRE DE AQUI", t); setmsg(tb);
     SFX(SFX_ABIL, 70);
@@ -2818,7 +2855,9 @@ static void shoot(float p)
         chalk[cur] -= 0.035f + 0.03f * fabsf(spinSel) + 0.02f * fabsf(spinV) + (jumpArm ? 0.03f : 0.0f);   /* gasta devagar: ~28 tacadas normais */
         if (chalk[cur] < 0.0f) chalk[cur] = 0.0f;
     }
+    if (RV_ON()) { rvShots++; if (p >= 0.9f) rvBrute++; if (breakShot && p >= 0.88f) rvHardBreaks++; }   /* RIVAL: anota os seus habitos */
     if (breakShot) {                                  /* quebra: ninguem acerta o triangulo sempre no mesmo ponto nem com a mesma forca */
+        if (RV_ON() && rvBreakL) p *= 0.92f;          /* RIVAL: aprendeu a segurar a sua quebra */
         a += rndSym() * 0.010f;                       /* ~0,6 grau de desvio */
         p *= 1.0f - rnd01() * 0.04f;                  /* 96% a 100% da forca marcada */
     }
@@ -2907,6 +2946,11 @@ static void shoot(float p)
         default: break;
         }
     }
+    if (abilArm && abilKind != AB_NONE) {              /* RIVAL: anota o poder e, se ja aprendeu, deixa a recarga maior */
+        rvNotePower(abilKind);
+        if (RV_ON() && rvLearnAb == abilKind && abilCD[cur] > 0) abilCD[cur]++;
+    }
+    if (runOn && runBoss == 3 && fricMul > 0.45f) fricMul = 0.45f;     /* CHEFE O MAGO GELADO */
     if (runOn && cur == 0) {                          /* SINUCA RUN: cartas passivas */
         if (runHas(RC_GORDA) && pockMul < 1.2f) pockMul = 1.2f;
         if (runHas(RC_GIZ)) chalk[0] = 1.0f;
@@ -3127,10 +3171,10 @@ static int stepPhysics(float dt)
         }
         b[i].x += b[i].vx * dt; b[i].y += b[i].vy * dt;
         for (p = 0; p < 6; p++) {
-            float dx = b[i].x - PX[p], dy = b[i].y - PY[p], d2 = dx*dx + dy*dy, prc = PRC[p] * pockMul * tpk, mouth = prc + R;
+            float dx = b[i].x - PX[p], dy = b[i].y - PY[p], d2 = dx*dx + dy*dy, prc = PRC[p] * pockMul * tpk * ((p == rvBlindPk && cur == 0 && mode == 0 && !training) ? 0.85f : 1.0f), mouth = prc + R;
             if (!air && d2 < prc*prc) {
                 fallT[i] = FALLN; fallP[i] = p; fallX[i] = b[i].x; fallY[i] = b[i].y;
-                b[i].in = 0; b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; pocketed[i] = 1; if (i == 8) pk8 = p; SFX(SFX_POCKET, 90); if (!sfxMute) pfxBurst(shEq[SC_CACAPA], PX[p], PY[p]); break;
+                b[i].in = 0; b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; pocketed[i] = 1; if (i == 8) pk8 = p; if (i > 0 && RV_ON()) { rvPock[p]++; rvPots++; } SFX(SFX_POCKET, 90); if (!sfxMute) pfxBurst(shEq[SC_CACAPA], PX[p], PY[p]); break;
             }
             if (d2 < mouth*mouth) {                       /* na boca da cacapa: a tabela abre, a bola pode entrar */
                 float d = sqrtf(d2), toward = -(b[i].vx * dx + b[i].vy * dy);
@@ -3360,6 +3404,7 @@ static void endTurn(int foul, int ownPocket)
     int forgiven = 0, saved = 0, keep = abilExtra, kept = 0;   /* keep: NOVA VIDA do gato */
     int spawnB = vampOn(cur) && bloodShot, shooter = cur;     /* MORCEGOS depois da SEDE DE SANGUE */
     abilExtra = 0;
+    if (cur == 0) rvEval();                              /* RIVAL: o BOT aprende com a tacada */
     if (vampOn(cur)) {                                   /* VAMPIRO: barra de sangue */
         if (bloodShot) blood[cur] = 0;                   /* gastou a sede de sangue */
         else if (ownPocket && !foul) { if (blood[cur] < BLOOD_MAX) blood[cur]++; }
@@ -3400,6 +3445,8 @@ static void endTurn(int foul, int ownPocket)
         setmsg(buf);
     }
     if (spawnB) { batFor = 1 - shooter; batWait = 1; }   /* os morcegos chegam na proxima jogada do adversario */
+    if (hatBall > 0 && cur != hatOwner) hatReturn();     /* ILUSIONISTA: a bola da CARTOLA volta no INICIO da jogada do adversario */
+    if (runOn && runBoss == 1 && cur == 0 && state == S_AIM && hatBall <= 0) bossGhost();   /* CHEFE O FANTASMA */
 }
 
 /* ================= LOJA: moedas, itens e save no memory card ================= */
@@ -3636,7 +3683,16 @@ static void runTake(int k)
 static void runMatchEnd(int w)
 {
     runPick = 0; runDead = 0; runPrize = 0; runSel = 0;
-    if (w == 0) { runWin++; if (runWin > runBest) runBest = runWin; runBuildOffer(); runPick = 1; }
+    runBossWon = 0;
+    if (w == 0) {
+        if (runBoss >= 0) {                           /* chefe derrotado: devolve o que foi roubado e ganha 1 vida */
+            if (runStolen >= 0) runCards |= 1 << runStolen;
+            if (runStolenCue > 0) runCue = runStolenCue;
+            runStolen = -1; runStolenCue = 0; runBossWon = 1;
+            if (runLives < 5) runLives++;
+        }
+        runWin++; if (runWin > runBest) runBest = runWin; runBuildOffer(); runPick = 1;
+    }
     else {
         runLives--;
         if (runLives <= 0) {
@@ -3897,8 +3953,7 @@ static void resolve(void)
                          (firstHit < 0 ? "NAO TOCOU EM NENHUMA BOLA" : "A JOGADA TERMINOU"));
         if (tmOffer(nt, 0)) return;
     }
-    if (hatBall > 0 && cur != hatOwner) hatReturn();   /* ILUSIONISTA: a bola da CARTOLA volta na jogada do adversario */
-    if (blkN > 0 && cur != blkOwner) { blkN = 0; setmsg("CONSTRUTOR: BLOCOS DESMONTADOS"); }   /* os blocos duram ate o fim da jogada do adversario */
+    if (blkN > 0 && cur != blkOwner && !(runOn && runBoss == 0)) { blkN = 0; setmsg("CONSTRUTOR: BLOCOS DESMONTADOS"); }   /* os blocos duram ate o fim da jogada do adversario */
     if (lockBall > 0 && cur != lockOwner) lockBall = 0;     /* POLICIAL: a prisao dura ate o fim da jogada do adversario */
     sirenT[cur] = 0;                                  /* POLICIAL: a sirene vale so para esta jogada */
     if (chiqOn && cur != chiqOwner) chiqOn = 0;       /* CHAPOLIN: a chiquitolina dura ate o fim da jogada do adversario */
@@ -8368,6 +8423,12 @@ static void menuIcon(int k, float cx, float cy, float s, int hot)
     u64 gd = hot ? COL(255,215,70) : COL(160,168,182);
     int q;
     switch (k) {
+    case 7: {                                            /* SINUCA RUN: duas cartas e uma moeda */
+        cham(cx - 16*s, cy - 13*s, cx + 4*s, cy + 14*s, 3*s, hot ? COL(120,70,200) : COL(80,84,110));
+        cham(cx - 4*s, cy - 15*s, cx + 16*s, cy + 12*s, 3*s, hot ? COL(250,245,255) : COL(170,176,190));
+        discN(cx + 6*s, cy - 2*s, 5.5f*s, hot ? COL(255,190,40) : COL(120,126,140), 14);
+        discN(cx + 6*s, cy - 2*s, 2.5f*s, hot ? COL(255,235,150) : COL(150,156,170), 10);
+        break; }
     case 0:                                              /* treino: alvo */
         discN(cx, cy, 14*s, hot ? COL(240,240,245) : COL(150,152,160), 22);
         discN(cx, cy, 10.5f*s, hot ? COL(225,50,50) : COL(110,112,120), 20);
@@ -8564,7 +8625,7 @@ static void drawRunOverlay(void)
             text(cx - tw(0.27f, RC_D1[k]) * 0.5f, y1 + 78.0f, 0.27f, COL(190, 205, 225), RC_D1[k]);
             text(cx - tw(0.27f, RC_D2[k]) * 0.5f, y1 + 96.0f, 0.27f, COL(190, 205, 225), RC_D2[k]);
         }
-        runCenter(330.0f, 0.3f, COL(150, 225, 170), RC_CUE[runOffer[runSel]] > 0 ? "TACOS TROCAM O TACO ATUAL. PASSIVAS FICAM ATE O FIM" : "CARTAS PASSIVAS FICAM ATE O FIM DA CORRIDA");
+        runCenter(314.0f, 0.3f, COL(150, 225, 170), RC_CUE[runOffer[runSel]] > 0 ? "TACOS TROCAM O TACO ATUAL. PASSIVAS FICAM ATE O FIM" : "CARTAS PASSIVAS FICAM ATE O FIM DA CORRIDA");
         runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "ESQUERDA/DIREITA ESCOLHE   X CONFIRMA");
     } else if (runDead) {
         runCenter(110.0f, 0.7f, COL(255, 150, 130), "FIM DA CORRIDA");
@@ -8580,10 +8641,24 @@ static void drawRunOverlay(void)
         runCenter(170.0f, 0.44f, COL(255, 245, 190), buf);
         runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "X: PROXIMA PARTIDA   START: DESISTIR");
     }
+    if (runBossWon && runPick) runCenter(82.0f, 0.34f, COL(150, 255, 170), "CHEFE DERROTADO! +1 VIDA");
+    if (!runDead && runWin > 0 && runWin % 3 == 0) {
+        int nb = (runWin / 3 - 1) % NBOSS;
+        sprintf(buf, "PROXIMA: CHEFE %s", BOSS_NAME[nb]);
+        runCenter(336.0f, 0.34f, COL(255, 120, 120), buf);
+        runCenter(352.0f, 0.27f, COL(255, 190, 170), BOSS_RULE[nb]);
+    }
     buf[0] = 0;
     for (i = RC_GORDA; i < RC_T_IL; i++) if (runCards & (1 << i)) { if (buf[0]) strcat(buf, " - "); strcat(buf, RC_NAME[i]); }
     if (runCue > 0) { if (buf[0]) strcat(buf, " - "); strcat(buf, CUES[runCue].name); }
-    if (buf[0]) runCenter(356.0f, 0.27f, COL(170, 180, 205), buf);
+    if (buf[0]) runCenter(374.0f, 0.27f, COL(170, 180, 205), buf);
+}
+
+static void drawRunHud(void)                          /* SINUCA RUN: vitorias, vidas e chefe, no canto de baixo */
+{
+    char buf[96];
+    sprintf(buf, "RUN V%d  VIDAS %d%s%s", runWin, runLives, runBoss >= 0 ? "  CHEFE: " : "", runBoss >= 0 ? BOSS_NAME[runBoss] : "");
+    text(8.0f, 434.0f, 0.26f, runBoss >= 0 ? COL(255, 130, 130) : COL(210, 220, 240), buf);
 }
 
 /* ---------- configuracao da partida e nome do jogador 2 ---------- */
@@ -8914,7 +8989,9 @@ static void runNext(void)
     int c, tries = 0;
     rs += 7919 + menuT; seqNow = 0;
     training = 0; tourney = 0; oppSel = 0; duoSel = 0;
+    runBoss = (runWin > 0 && runWin % 3 == 0) ? (runWin / 3 - 1) % NBOSS : -1;
     gmode = GM_MINI; botLevel = runWin < NLEVELS - 1 ? runWin : NLEVELS - 1;
+    if (runBoss >= 0 && botLevel < NLEVELS - 1) botLevel++;                     /* chefe: um nivel acima */
     do { c = (int)(rnd() % NCHARS); } while ((c == CH_MEU || c == charSel[0]) && ++tries < 60);
     charSel[1] = c; charRand[1] = 0;
     tableSel = (int)(rnd() % NTABLES);
@@ -8922,11 +8999,20 @@ static void runNext(void)
     setSkins(0);
     abilOn = 1; onlyClassic = 0;
     runPick = 0; runDead = 0;
+    if (runBoss == 3 && runStolen < 0 && runStolenCue == 0) {                  /* O LADRAO: rouba uma carta passiva (ou o taco) */
+        int k, n = 0, pool[NRC];
+        for (k = RC_GORDA; k < RC_T_IL; k++) if (runCards & (1 << k)) pool[n++] = k;
+        if (n > 0) { runStolen = pool[(int)(rnd() % (unsigned int)n)]; runCards &= ~(1 << runStolen); }
+        else if (runCue > 0) { runStolenCue = runCue; runCue = 0; }
+    }
     vsBegin(0);
+    if (runBoss == 0) { blkRubble(); blkOwner = 1; blkSettle(); }                  /* O MURO: blocos duros so para o jogador */
+    if (runBoss >= 0) { char tb[64]; sprintf(tb, "CHEFE: %s", BOSS_NAME[runBoss]); setmsg(tb); }
 }
 static void runStart(void)
 {
     runSaveGm = gmode; runSaveLvl = botLevel; runSaveTab = tableSel; runSaveOpp = charSel[1]; runSaved = 1;
+    runBoss = -1; runStolen = -1; runStolenCue = 0; runBossWon = 0;
     runOn = 1; runLives = 3; runWin = 0; runCards = 0; runCue = 0; runPick = 0; runDead = 0; runPrize = 0; runSel = 0;
     runNext();
 }
@@ -10405,11 +10491,11 @@ static void drawShopScreen(void)
 }
 
 /* ---------- menu inicial no estilo 8 Ball Pool: barra no topo, cartoes coloridos, mesa embaixo ---------- */
-static const int MENU_ORD[7] = { 1, 2, 6, 3, 4, 5, 0 };      /* ordem dos cartoes da esquerda p/ direita (indices dos itens) */
+static const int MENU_ORD[8] = { 1, 7, 2, 6, 3, 4, 5, 0 };      /* ordem dos cartoes da esquerda p/ direita (indices dos itens) */
 static int menuSlot(int sel)
 {
     int k;
-    for (k = 0; k < 7; k++) if (MENU_ORD[k] == sel) return k;
+    for (k = 0; k < 8; k++) if (MENU_ORD[k] == sel) return k;
     return 0;
 }
 
@@ -10455,16 +10541,17 @@ static void drawMenuTop(void)                                        /* barra do
 
 static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
 {
-    static const unsigned char CARD_C[7][6] = {        /* cor do topo (r,g,b) e da base (r,g,b) de cada item */
+    static const unsigned char CARD_C[8][6] = {        /* cor do topo (r,g,b) e da base (r,g,b) de cada item */
         {74, 104, 200, 40, 62, 142},                   /* 0 modo treino: azul */
         {92, 206, 60, 40, 140, 34},                    /* 1 jogar: verde */
         {150, 84, 226, 84, 44, 160},                   /* 2 torneio: roxo */
         {40, 196, 196, 18, 120, 134},                  /* 3 player: azul-petroleo */
         {255, 176, 40, 222, 108, 12},                  /* 4 loja: laranja */
         {112, 126, 150, 62, 72, 94},
-        {240, 90, 160, 168, 36, 100} };                /* 6 personagem: rosa */                 /* 5 opcoes: cinza-azulado */
-    static const char *L1[7] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES", "CRIAR" };
-    static const char *L2[7] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "PERSONAGEM" };
+        {240, 90, 160, 168, 36, 100},                  /* 6 personagem: rosa */
+        {236, 70, 80, 142, 26, 64} };                  /* 7 SINUCA RUN: vermelho carmim */                 /* 5 opcoes: cinza-azulado */
+    static const char *L1[8] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES", "CRIAR", "SINUCA" };
+    static const char *L2[8] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "PERSONAGEM", "RUN" };
     const unsigned char *c = CARD_C[it];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
     int k, nb = 6;
@@ -10491,14 +10578,15 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
 
 static void drawMenuScreen(void)
 {
-    static const char *ITEM[7] = { "MODO TREINO", "JOGAR", "TORNEIO", "PLAYER DE MUSICAS", "LOJA", "OPCOES", "CRIAR PERSONAGEM" };
-    static const char *DESC[7] = { "JOGUE SOZINHO NA MESA, SEM ADVERSARIO, TEMPO OU FALTAS",
+    static const char *ITEM[8] = { "MODO TREINO", "JOGAR", "TORNEIO", "PLAYER DE MUSICAS", "LOJA", "OPCOES", "CRIAR PERSONAGEM", "SINUCA RUN" };
+    static const char *DESC[8] = { "JOGUE SOZINHO NA MESA, SEM ADVERSARIO, TEMPO OU FALTAS",
                                    "BOLA 8, BRASILEIRA, MINI, SUBITA, CORRIDA E DUELO",
                                    "MATA-MATA COM 16 OU 8 JOGADORES - SO TACO CLASSICO",
                                    "OUCA AS MUSICAS DO SEU PEN DRIVE",
                                    "GASTE SUAS MOEDAS: GIZ, BOLAS, RASTROS, EFEITOS E MOLDURAS",
                                    "SOM, MUSICA, VOLUME, EFEITOS E CREDITOS",
-                                   "MONTE O SEU PERSONAGEM: CHAPEU, ROUPA, CALCAO, SAPATO E CORES" };
+                                   "MONTE O SEU PERSONAGEM: CHAPEU, ROUPA, CALCAO, SAPATO E CORES",
+                                   "CORRIDA ROGUELIKE: 3 VIDAS, CARTAS E CHEFES CONTRA O BOT" };
     char buf[48];
     float s1 = sinf(menuT * 0.05f), s2 = sinf(menuT * 0.05f + 2.1f);
 
@@ -10561,26 +10649,27 @@ static void drawMenuScreen(void)
 
     /* cartoes dos modos + caixa de informacoes */
     {
-        static const char *BUL[7][3] = {
+        static const char *BUL[8][3] = {
             { "A AVENTURA CHEGA EM BREVE", "PERSONAGENS, MESAS E TACOS", "UMA CAMPANHA CONTRA RIVAIS" },
             { "CONTRA O BOT OU UM AMIGO", "6 MODOS DE JOGO", "18 PERSONAGENS, 28 MESAS" },
             { "MATA-MATA: 16 OU 8 JOGADORES", "OITAVAS, QUARTAS, SEMI, FINAL", "PERDEU, ESTA FORA!" },
             { "MP3 E WAV DO PEN DRIVE", "ORDEM ALEATORIA", "" },
             { "GIZ, BOLAS E RASTROS", "EFEITOS DE CACAPA", "TITULOS E MOLDURAS" },
             { "SOM, MUSICA E VOLUME", "EFEITOS E DICAS NA TELA", "CREDITOS DO JOGO" },
-            { "CHAPEUS E ROUPAS", "ACESSORIOS", "10 CORES" } };
+            { "CHAPEUS E ROUPAS", "ACESSORIOS", "10 CORES" },
+            { "ESCOLHA 1 DE 3 CARTAS A CADA VITORIA", "UM CHEFE A CADA 3 VITORIAS", "O RIVAL APRENDE O SEU JEITO DE JOGAR" } };
         static const int fk[2] = { 7, 0 };
         static const char *const fl[2] = { "ESCOLHER", "CONFIRMAR" };
         char mb[160];
         int sl, q;
-        const float CW = 80.0f, CG = 8.0f, CY = 138.0f, CH = 122.0f;
+        const float CW = 70.0f, CG = 6.0f, CY = 138.0f, CH = 122.0f, CX0 = 19.0f;
 
-        for (sl = 0; sl < 7; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
+        for (sl = 0; sl < 8; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
             int it = MENU_ORD[sl];
-            if (it != menuSel) drawMenuCard(it, 16.0f + sl * (CW + CG), CY, CW, CH, 0);
+            if (it != menuSel) drawMenuCard(it, CX0 + sl * (CW + CG), CY, CW, CH, 0);
         }
         sl = menuSlot(menuSel);
-        drawMenuCard(menuSel, 16.0f + sl * (CW + CG) - 4.0f, CY - 10.0f, CW + 8.0f, CH + 14.0f, 1);
+        drawMenuCard(menuSel, CX0 + sl * (CW + CG) - 4.0f, CY - 10.0f, CW + 8.0f, CH + 14.0f, 1);
 
         panel(36, 292, 604, 352);
         textCF(320.0f, 298.0f, 0.46f, COL(255, 215 + (int)(30 * s1), 70), ITEM[menuSel], 540.0f);
@@ -10591,6 +10680,7 @@ static void drawMenuScreen(void)
             const char *bl = BUL[menuSel][q];
             if (menuSel == 3 && q == 2) { sprintf(one, "%d MUSICAS ENCONTRADAS", musicCount()); bl = one; }
             if (menuSel == 4 && q == 0) { sprintf(one, "VOCE TEM %d MOEDAS", shCoins); bl = one; }
+            if (menuSel == 7 && q == 1 && runBest > 0) { sprintf(one, "RECORDE DA SESSAO: %d VITORIAS", runBest); bl = one; }
             if (!bl[0]) continue;
             if (mb[0]) strcat(mb, "  -  ");
             strcat(mb, bl);
@@ -10600,7 +10690,6 @@ static void drawMenuScreen(void)
         rect(36, 392, 604, 393, CA(80, 110, 100, 0x50));
         text(36, 400, 0.28f, COL(215,225,235), "CRIADOR: " GAME_AUTHOR);
         textCF(320.0f, 366.0f, 0.3f, COL(150,225,170), "TRIANGULO: ESTATISTICAS E CONQUISTAS", 500.0f);
-        textCF(320.0f, 378.0f, 0.3f, COL(255,200,120), "QUADRADO: SINUCA RUN (CORRIDA ROGUELIKE)", 500.0f);
         sprintf(buf, "VERSAO %s", GAME_VERSION);
         text(604.0f - tw(0.28f, buf), 400, 0.28f, COL(215,225,235), buf);
         uiFoot(2, fk, fl);
@@ -11406,6 +11495,8 @@ static void drawScene(void)
                 if (tw2 > 0.2f) { line(sx - 3, sy, sx + 3, sy, CA(235, 248, 255, 0x60)); line(sx, sy - 3, sx, sy + 3, CA(235, 248, 255, 0x60)); }
             }
         }
+        if (rvBlindPk >= 0 && mode == 0 && !training && botLevel >= 1)  /* RIVAL: cacapa blindada */
+            ringN(PX[rvBlindPk], PY[rvBlindPk], PRC[rvBlindPk] + 5.0f, 2.0f, 24, CA(255, 60, 60, 0x90));
         if (pockMul > 1.0f) {                                          /* CHAMINE: aros dourados nas cacapas maiores */
             int pk;
             for (pk = 0; pk < 6; pk++) {
@@ -11555,6 +11646,7 @@ static void drawScene(void)
     }
     camOn = 0;                                                      /* HUD e menus: planos, sem perspectiva */
     drawHUD();
+    if (runOn && state != S_OVER) drawRunHud();
     if (state == S_TAKE && takeLow)                                 /* PAR OU IMPAR: avisa que so a menor bola pode sair */
         textC(74, 0.34f, COL(255,230,60), "SO PODE TIRAR A MENOR BOLA");
     if (state == S_TAKE && takeBlind)                               /* SIRENE: avisa a regra da bola cega */
@@ -12101,8 +12193,8 @@ int main(int argc, char *argv[])
             prCheck();
             if (pressed & PAD_TRIANGLE) { pScr = 1; break; }
             if (pressed & PAD_SQUARE) { runStart(); break; }                 /* SINUCA RUN */
-            if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 6) % 7];
-            if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 7];
+            if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 7) % 8];
+            if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 8];
             if (pressed & (PAD_CROSS | PAD_START)) {
                 if (menuSel == 0) { training = 1; tourney = 0; oppSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* modo treino */
                 else if (menuSel == 1) { training = 0; tourney = 0; state = S_SETUP; setSel = 0; setStep = 0; }
@@ -12110,6 +12202,7 @@ int main(int argc, char *argv[])
                 else if (menuSel == 3) { state = S_PLAYER; plSel = musicCur() > 0 ? musicCur() : 0; }
                 else if (menuSel == 4) shopOpen();
                 else if (menuSel == 6) { csEd = 1; csEdLin = 0; }
+                else if (menuSel == 7) runStart();                                                  /* SINUCA RUN */
                 else { state = S_OPTS; optSel = 0; }
             }
             break;
@@ -12223,7 +12316,7 @@ int main(int argc, char *argv[])
                     }
                     else if (pressed & PAD_CIRCLE) useAbility();
                 } else {
-                    pwr += barDir * cueBarSpeed(curCue()) * (hackOn ? 0.6f : 1.0f) * frameK;   /* sobe e desce sozinha (HACK: mais lenta) */
+                    pwr += barDir * cueBarSpeed(curCue()) * (hackOn ? 0.6f : 1.0f) * ((rvFastL && mode == 0 && !training && cur == 0) ? 1.25f : 1.0f) * frameK;   /* sobe e desce sozinha (HACK: mais lenta) */
                     if (pwr >= 1.0f) { pwr = 1.0f; barDir = -1.0f; }
                     if (pwr <= 0.0f) { pwr = 0.0f; barDir = 1.0f; }
                     if (pressed & PAD_CIRCLE) { charging = 0; pwr = 0; }
@@ -12385,6 +12478,7 @@ int main(int argc, char *argv[])
         {   /* inicio de cada jogada (vinda do fim da tacada, da bola na mao ou da bola tirada): a mira ja aponta para uma bola sua */
             static int prevSt = -1;
             if (state == S_AIM && prevSt != S_AIM && prevSt != S_CUES && prevSt != S_REWIND && !isBot() && !paused) autoAim();
+            if (state == S_AIM && prevSt != S_AIM && isBot() && rvMsg[0]) { setmsg(rvMsg); rvMsg[0] = 0; }   /* RIVAL: provoca na vez dele */
             prevSt = state;
         }
         /* tempo por jogada (so no versus): passou o tempo, perde a vez */
