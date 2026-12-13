@@ -96,8 +96,8 @@ static int tDuo, tSeat;                                 /* tDuo: amigo no tornei
 static int tCue[2];                                     /* taco de cada jogador humano no torneio */
 #define THUM(c) ((c) == 0 || (tDuo && (c) == 1))        /* competidor controlado por gente? */
 /* habilidades dos tacos de personagem (O na mira usa a habilidade; recarrega em AB_COOL tacadas) */
-enum { AB_NONE, AB_TIRO, AB_CONGELAR, AB_SUGAR, AB_CHAMINE, AB_HACK, AB_FOGO, AB_CORTE, AB_MARE, AB_MARRETA, AB_TEMPO, AB_GRINCH, AB_BAGUNCA, AB_MAREALTA, AB_RASTREIO, AB_IMA, AB_MALDICAO, AB_VIDAS, AB_COVEIRO, AB_ENTERRO, AB_COVA, AB_RESSUS, AB_POLICIAL, AB_PRENDER, AB_SIRENE, AB_CORNETA, AB_CHIQUI, AB_BIONICA, NAB };
-static const char *AB_NAME[NAB] = { "", "TIRO", "CONGELAR", "SUGAR", "CHAMINE", "HACK", "FOGO", "CORTE", "MARE", "CHAPOLIN", "TEMPO", "GRINCH", "BAGUNCA", "MARE ALTA", "RASTREIO", "IMA", "MALDICAO", "NOVA VIDA", "COVEIRO", "ENTERRO", "COVA", "RESSUSCITAR", "POLICIAL", "ALGEMAS", "SIRENE", "CORNETA", "CHIQUITOLINA", "MARRETA BIONICA" };
+enum { AB_NONE, AB_TIRO, AB_CONGELAR, AB_SUGAR, AB_CHAMINE, AB_HACK, AB_FOGO, AB_CORTE, AB_MARE, AB_MARRETA, AB_TEMPO, AB_GRINCH, AB_BAGUNCA, AB_MAREALTA, AB_RASTREIO, AB_IMA, AB_MALDICAO, AB_VIDAS, AB_COVEIRO, AB_ENTERRO, AB_COVA, AB_RESSUS, AB_POLICIAL, AB_PRENDER, AB_SIRENE, AB_CORNETA, AB_CHIQUI, AB_BIONICA, AB_CONSTRUTOR, AB_PAREDE, AB_ENTULHO, NAB };
+static const char *AB_NAME[NAB] = { "", "TIRO", "CONGELAR", "SUGAR", "CHAMINE", "HACK", "FOGO", "CORTE", "MARE", "CHAPOLIN", "TEMPO", "GRINCH", "BAGUNCA", "MARE ALTA", "RASTREIO", "IMA", "MALDICAO", "NOVA VIDA", "COVEIRO", "ENTERRO", "COVA", "RESSUSCITAR", "POLICIAL", "ALGEMAS", "SIRENE", "CORNETA", "CHIQUITOLINA", "MARRETA BIONICA", "CONSTRUTOR", "PAREDE", "ENTULHO" };
 #define AB_COOL 3
 static int abilSel, abilOn = 1, tableAuto;           /* abilSel: BOT/versus 0 = com habilidades, 1 = sem */
 static int clsSel, tClassic = 1, onlyClassic;        /* SO TACO PADRAO: clsSel (BOT/versus), tClassic (torneio); onlyClassic = valor da partida em andamento (todos jogam com o taco CLASSICO e SELECT fica bloqueado) */
@@ -134,6 +134,16 @@ static const char *CP_NAME[2] = { "ALGEMAS", "SIRENE" };
 #define BION_FRIC 0.40f                               /* MARRETA BIONICA: atrito (menor = demora mais para parar) */
 static int chSel, chOpen, cornBall, cornOwner, chiqOn, chiqOwner = -1;
 static float cornX, cornY;
+/* CONSTRUTOR (lendario): 2 poderes que o jogador escolhe.
+   PAREDE: 3 blocos fecham o caminho da bola alvo do adversario ate a cacapa mais proxima (QUADRADO troca a bola)
+   ENTULHO: 3 blocos soltos em pontos aleatorios da mesa
+   Os blocos ficam duros para TODAS as bolas e duram ate o fim da proxima jogada do adversario. */
+#define BLK_MAX 3
+#define BLK_H   9.5f                                  /* meio lado do bloco */
+static int conSel, conOpen, blkN, blkOwner = -1;
+static float blkX[BLK_MAX], blkY[BLK_MAX];
+static const int CN_KIND[2] = { AB_PAREDE, AB_ENTULHO };
+static const char *CN_NAME[2] = { "PAREDE", "ENTULHO" };
 static const int CH_KIND[3] = { AB_CORNETA, AB_CHIQUI, AB_BIONICA };
 static const char *CH_NAME[3] = { "CORNETA", "CHIQUITOLINA", "MARRETA BIONICA" };
 #define LOCKED(i) ((i) > 0 && ((i) == lockBall || (i) == cornBall))   /* bola presa (algemas) ou paralisada (corneta): nada a move */
@@ -283,7 +293,7 @@ typedef struct {
     u8 tip[3], wood[3], butt[3], inlay[3], wrap[3];
     int fx;                               /* animacao: 0 nenhuma, 1 brilho, 2 arco-iris, 3 faiscas */
 } CueDef;
-#define NCUES 33
+#define NCUES 34
 #define CUE_SECRETO 32
 #define CUE_SNIPER 5
 static CueDef CUES[NCUES] = {
@@ -333,13 +343,15 @@ static CueDef CUES[NCUES] = {
     { "CASSETETE",  95, 80, 90, 95, { 70,140,255}, { 26, 40, 92}, { 16, 22, 52}, {255,205, 50}, {220, 40, 52}, 18 },
     /* SECRETO (senha 1308): ouro e roxo com energia arco-iris */
     { "SECRETO",   100,100,100,100, {255,255,255}, {255,200, 40}, { 60, 10,100}, {255,240,150}, {120,  0,200}, 9 },
+    /* MARTELO (Construtor, lendario): cabo de madeira, cabeca de aco e faixas de obra amarelas e pretas */
+    { "MARTELO",    95, 75, 85, 90, {255,200, 40}, {170,122, 70}, { 44, 44, 50}, {255,200, 40}, { 28, 28, 32}, 1 },
 };
 
 /* habilidade de cada taco (0 = nenhuma). Taco de personagem: GELO-Pinguim, PISTOLEIRO-Cowboy, VAMPIRO-Vampiro,
    NOEL-Papai Noel, HACK-Hacker, DRAGAO-Viking, SAMURAI-Ninja, OCEANO-Pirata, MARRETA BIONICA-Chapolin */
 static const int CUE_AB[NCUES] = { [6] = AB_FOGO, [7] = AB_CONGELAR, [10] = AB_CORTE, [11] = AB_MARE,
                                    [12] = AB_TIRO, [14] = AB_SUGAR, [15] = AB_CHAMINE, [16] = AB_HACK, [17] = AB_MARRETA, [18] = AB_TEMPO, [24] = AB_GRINCH, [25] = AB_MAREALTA,
-                                   [26] = AB_RASTREIO, [27] = AB_IMA, [28] = AB_MALDICAO, [29] = AB_VIDAS, [30] = AB_COVEIRO, [31] = AB_POLICIAL };   /* OVNI-Alien, ROBO-Robo, VARINHA-Mago, GATO-Gato */
+                                   [26] = AB_RASTREIO, [27] = AB_IMA, [28] = AB_MALDICAO, [29] = AB_VIDAS, [30] = AB_COVEIRO, [31] = AB_POLICIAL, [33] = AB_CONSTRUTOR };   /* OVNI-Alien, ROBO-Robo, VARINHA-Mago, GATO-Gato */
 
 #define GAME_VERSION "3.1.3"
 #define GAME_AUTHOR  "DIEGO REIS"
@@ -2397,7 +2409,7 @@ static void newGame(int m)
     blood[0] = blood[1] = 0; bloodShot = 0; batOn = 0; batWait = 0;
     graveSel = 0; graveOpen = 0; graveOn = 0; buryBall = 0; buryT = 0; potN = 0; memset(graveIn, 0, sizeof(graveIn));
     raceCnt[0] = raceCnt[1] = 0;
-    copSel = 0; copOpen = 0; copTgt = 0; lockBall = 0; lockOwner = 0; sirenT[0] = sirenT[1] = 0; ghostBall = 0; chSel = 0; chOpen = 0; cornBall = 0; cornOwner = 0; chiqOn = 0; chiqOwner = -1;
+    copSel = 0; copOpen = 0; copTgt = 0; lockBall = 0; lockOwner = 0; sirenT[0] = sirenT[1] = 0; ghostBall = 0; chSel = 0; chOpen = 0; cornBall = 0; cornOwner = 0; chiqOn = 0; chiqOwner = -1; conSel = 0; conOpen = 0; blkN = 0; blkOwner = -1;
     turnReset = 1; turnCur = -1;
     repKeepN = 0;                                        /* partida nova: nenhum replay guardado */
     brkRight = 0; duoRestore(); cueAlt[0] = cueAlt[1] = 0; lastCur = 0;
@@ -2580,12 +2592,88 @@ static const char *chWhy(int k)                       /* NULL = o poder pode ser
     }
     return NULL;
 }
+/* ---- CONSTRUTOR: blocos ---- */
+static int blkCollide(Ball *q, float r, int bounce)   /* empurra a bola para fora dos blocos e rebate (1 = bateu) */
+{
+    int k, hit = 0;
+    for (k = 0; k < blkN; k++) {
+        float x0 = blkX[k] - BLK_H, x1 = blkX[k] + BLK_H, y0 = blkY[k] - BLK_H, y1 = blkY[k] + BLK_H;
+        float cx = q->x, cy = q->y, dx, dy, d2;
+        if (cx < x0) cx = x0; else if (cx > x1) cx = x1;
+        if (cy < y0) cy = y0; else if (cy > y1) cy = y1;
+        dx = q->x - cx; dy = q->y - cy; d2 = dx * dx + dy * dy;
+        if (d2 >= r * r) continue;
+        if (d2 > 0.0001f) {
+            float d = sqrtf(d2), nx = dx / d, ny = dy / d, vn;
+            q->x += nx * (r - d); q->y += ny * (r - d);
+            vn = q->vx * nx + q->vy * ny;
+            if (bounce && vn < 0.0f) { q->vx -= 1.78f * vn * nx; q->vy -= 1.78f * vn * ny; hit = 1; }
+        } else {                                      /* centro dentro do bloco: sai pelo lado mais perto */
+            float m = q->x - x0; int side = 0;
+            if (x1 - q->x < m) { m = x1 - q->x; side = 1; }
+            if (q->y - y0 < m) { m = q->y - y0; side = 2; }
+            if (y1 - q->y < m) { m = y1 - q->y; side = 3; }
+            if (side == 0)      { q->x = x0 - r; if (bounce && q->vx > 0.0f) q->vx = -q->vx * 0.78f; }
+            else if (side == 1) { q->x = x1 + r; if (bounce && q->vx < 0.0f) q->vx = -q->vx * 0.78f; }
+            else if (side == 2) { q->y = y0 - r; if (bounce && q->vy > 0.0f) q->vy = -q->vy * 0.78f; }
+            else                { q->y = y1 + r; if (bounce && q->vy < 0.0f) q->vy = -q->vy * 0.78f; }
+            hit = 1;
+        }
+    }
+    return hit;
+}
+static void blkSettle(void)                           /* bola que estava no lugar do bloco e empurrada para fora */
+{
+    int i;
+    for (i = 0; i < 16; i++) if (b[i].in) blkCollide(&b[i], ballRad(i), 0);
+}
+static void blkWallPos(int t, float *xs, float *ys)   /* onde ficaria a PAREDE da bola t: entre ela e a cacapa mais proxima */
+{
+    int p, bp = 0, k, vert;
+    float bd = 1e9f, ux, uy, dl, dw, cx, cy, lo, hi;
+    for (p = 0; p < 6; p++) {
+        float dx = PX[p] - b[t].x, dy = PY[p] - b[t].y, d2 = dx * dx + dy * dy;
+        if (d2 < bd) { bd = d2; bp = p; }
+    }
+    dl = sqrtf(bd); if (dl < 1.0f) dl = 1.0f;
+    ux = (PX[bp] - b[t].x) / dl; uy = (PY[bp] - b[t].y) / dl;
+    dw = dl * 0.55f; if (dw < R + BLK_H + 2.0f) dw = R + BLK_H + 2.0f;
+    cx = b[t].x + ux * dw; cy = b[t].y + uy * dw;
+    vert = fabsf(ux) > fabsf(uy);                     /* caminho mais horizontal: a parede fica em pe */
+    for (k = 0; k < BLK_MAX; k++) {
+        xs[k] = cx + (vert ? 0.0f : (k - 1) * 2.0f * BLK_H);
+        ys[k] = cy + (vert ? (k - 1) * 2.0f * BLK_H : 0.0f);
+        lo = TX0 + BLK_H + 1.0f; hi = TX1 - BLK_H - 1.0f; if (xs[k] < lo) xs[k] = lo; if (xs[k] > hi) xs[k] = hi;
+        lo = TY0 + BLK_H + 1.0f; hi = TY1 - BLK_H - 1.0f; if (ys[k] < lo) ys[k] = lo; if (ys[k] > hi) ys[k] = hi;
+    }
+}
+static void blkRubble(void)                           /* ENTULHO: 3 blocos soltos, longe das bolas e entre si */
+{
+    int n = 0, tries = 0, i;
+    while (n < BLK_MAX && tries++ < 300) {
+        float x = TX0 + 50.0f + rnd01() * ((TX1 - TX0) - 100.0f), y = TY0 + 36.0f + rnd01() * ((TY1 - TY0) - 72.0f);
+        int ok = 1;
+        for (i = 0; i < 16 && ok; i++)
+            if (b[i].in && hypotf(b[i].x - x, b[i].y - y) < R + BLK_H * 1.45f + R + 3.0f) ok = 0;
+        for (i = 0; i < n && ok; i++)
+            if (hypotf(blkX[i] - x, blkY[i] - y) < BLK_H * 2.0f + R * 3.0f) ok = 0;
+        if (ok) { blkX[n] = x; blkY[n] = y; n++; }
+    }
+    blkN = n;
+}
+static const char *conWhy(int k)                      /* NULL = o poder pode ser usado agora; senao o motivo */
+{
+    if (k == 0 && copBest() < 0) return "PAREDE: NENHUMA BOLA DO ADVERSARIO NA MESA";
+    return NULL;
+}
+
 static const char *abLabel(int ab)                    /* nome mostrado na tela (Grinch: poder sorteado; Coveiro: poder escolhido) */
 {
     if (ab == AB_GRINCH) return grinchName();
     if (ab == AB_COVEIRO && graveOpen) return GV_NAME[graveSel];
     if (ab == AB_POLICIAL && copOpen) return CP_NAME[copSel];
     if (ab == AB_MARRETA && chOpen) return CH_NAME[chSel];
+    if (ab == AB_CONSTRUTOR && conOpen) return CN_NAME[conSel];
     return AB_NAME[ab];
 }
 
@@ -2659,6 +2747,11 @@ static void shoot(float p)
             abilKind = CP_KIND[copSel];
             sprintf(tb, "POLICIAL USOU: %s!", CP_NAME[copSel]); setmsg(tb);
         }
+        if (abilKind == AB_CONSTRUTOR) {                  /* vira o poder escolhido */
+            char tb[64];
+            abilKind = CN_KIND[conSel];
+            sprintf(tb, "CONSTRUTOR USOU: %s!", CN_NAME[conSel]); setmsg(tb);
+        }
         if (abilKind == AB_MARRETA) {                     /* CHAPOLIN: vira o poder escolhido */
             char tb[64];
             abilKind = CH_KIND[chSel];
@@ -2672,6 +2765,9 @@ static void shoot(float p)
                           else { abilCD[cur] = 0; abilKind = AB_NONE; setmsg("CORNETA: NENHUMA BOLA VALIDA"); } break;   /* CHAPOLIN: paralisa a bola por 1 rodada */
         case AB_CHIQUI:   chiqOn = 1; chiqOwner = cur; fxX = TCX; fxY = TCY; break;                                   /* CHAPOLIN: bolas do adversario menores e lentas */
         case AB_BIONICA:  b[0].vx *= BION_VEL; b[0].vy *= BION_VEL; fricMul = BION_FRIC; break;                        /* CHAPOLIN: tudo mais rapido, demora para parar */
+        case AB_PAREDE:   if (copTgt > 0 && b[copTgt].in) { blkWallPos(copTgt, blkX, blkY); blkN = BLK_MAX; blkOwner = cur; blkSettle(); fxX = blkX[1]; fxY = blkY[1]; }
+                          else { abilCD[cur] = 0; abilKind = AB_NONE; setmsg("PAREDE: NENHUMA BOLA VALIDA"); } break;   /* CONSTRUTOR: 3 blocos na frente da cacapa da bola alvo */
+        case AB_ENTULHO:  blkRubble(); blkOwner = cur; blkSettle(); fxX = TCX; fxY = TCY; break;                      /* CONSTRUTOR: 3 blocos soltos na mesa */
         case AB_SIRENE:   sirenT[1 - cur] = 1; fxX = TCX; fxY = TCY; break;                                                                        /* POLICIAL: o adversario joga sem linha guia */
         case AB_TIRO:     b[0].vx *= 1.5f; b[0].vy *= 1.5f; spinCur = 0.0f; spinVCur = 0.0f; jumpArm = 0; break;
         case AB_CORTE:    b[0].vx *= 1.2f; b[0].vy *= 1.2f; break;
@@ -2686,7 +2782,7 @@ static void shoot(float p)
         default: break;
         }
     }
-    abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; grinchPend = 0;                        /* GRINCH: usando ou nao, o proximo poder e sorteado de novo */
+    abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; conOpen = 0; grinchPend = 0;                        /* GRINCH: usando ou nao, o proximo poder e sorteado de novo */
     if (jumpArm && !isBot()) {                        /* pulo: a branca sobe e passa por cima das outras bolas */
         b[0].vz = (150.0f + 90.0f * p) * cueJumpMul(hitCue);
         b[0].z = 0.01f; b[0].vx *= 0.9f; b[0].vy *= 0.9f;
@@ -2941,6 +3037,7 @@ static int stepPhysics(float dt)
             if (inMouth && b[i].y - (TY1-R) > 2.0f) jawHit(&b[i], 1, mpx, mpr);
             else { b[i].y = TY1-R; if (b[i].vy > 0) { float e = cushionE(b[i].vy); wl = 1; b[i].vy = -b[i].vy * e; b[i].vx *= (i == 0 && lineTrue && firstHit < 0 && spinCur == 0.0f) ? e : 0.985f; } }
         }
+        if (blkN > 0 && b[i].z <= 6.0f && i != ghostBall && blkCollide(&b[i], ballRad(i), 1)) SFX(SFX_CUSHION, 40);   /* CONSTRUTOR: os blocos sao duros */
 #if KN_ON
         if (!air && pockMul <= 1.0f) {                    /* quinas das cacapas (CHAMINE abre as cacapas: ai nao tem quina) */
             int kh = pocketKnuckles(&b[i]);
@@ -3140,7 +3237,7 @@ static void endTurn(int foul, int ownPocket)
     }
     bloodShot = 0;
     botTimer = 0; botPlanned = 0; botCue = 0;
-    abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; hackOn = 0;
+    abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; conOpen = 0; hackOn = 0;
     if (foul && FORGIVE_ON(abilForgive)) {               /* PRESENTE do Noel / NOVA VIDA do Gato: perdoa a falta */
         foul = 0; forgiven = 1;                          /* se encacapou uma bola sua, ainda joga de novo */
         if (!b[0].in) {
@@ -3635,6 +3732,7 @@ static void resolve(void)
                          (firstHit < 0 ? "NAO TOCOU EM NENHUMA BOLA" : "A JOGADA TERMINOU"));
         if (tmOffer(nt, 0)) return;
     }
+    if (blkN > 0 && cur != blkOwner) { blkN = 0; setmsg("CONSTRUTOR: BLOCOS DESMONTADOS"); }   /* os blocos duram ate o fim da jogada do adversario */
     if (lockBall > 0 && cur != lockOwner) lockBall = 0;     /* POLICIAL: a prisao dura ate o fim da jogada do adversario */
     sirenT[cur] = 0;                                  /* POLICIAL: a sirene vale so para esta jogada */
     if (chiqOn && cur != chiqOwner) chiqOn = 0;       /* CHAPOLIN: a chiquitolina dura ate o fim da jogada do adversario */
@@ -3754,7 +3852,7 @@ static void botKit(int found, int tgt, float dist, float cc)
 {
     int ab = AB_NONE, k, p, r = (int)(rnd() % 100), hard;
     float nd = 1e9f;
-    botCue = 0; abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0;
+    botCue = 0; abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; conOpen = 0;
     if (!botMaster()) return;
     if (breakShot) { botCue = 1; return; }               /* quebra: taco de POTENCIA */
     if (abilCD[cur] > 0) return;
@@ -6725,6 +6823,21 @@ static void drawHUD(void)
             sprintf(tb3, "BOLA %d - QUADRADO TROCA O ALVO", copTgt);
             hudText(454.0f, 388.0f, 0.24f, COL(255,230,60), tb3, 150.0f);
         }
+    } else if (state == S_AIM && !isBot() && curAb() == AB_CONSTRUTOR && abilCD[cur] == 0) {   /* mini seletor do Construtor */
+        static const char *SH4[2] = { "PAREDE", "ENTULHO" };
+        int k;
+        for (k = 0; k < 2; k++) {
+            float x1 = 454.0f + k * 71.0f, y1 = 400.0f;
+            int ok = conWhy(k) == NULL, sel = conOpen && conSel == k;
+            rect(x1, y1, x1 + 69.0f, y1 + 15.0f, sel ? CA(70, 40, 10, 0x80) : CA(14, 20, 34, 0x70));
+            outlineRect(x1, y1, x1 + 69.0f, y1 + 15.0f, sel ? (ok ? COL(255,170,50) : COL(255,110,100)) : COL(80,88,100));
+            text(x1 + 34.5f - tw(0.2f, SH4[k]) * 0.5f, y1 + 4.0f, 0.2f, ok ? (sel ? COL(255,255,255) : COL(200,210,220)) : COL(100,106,118), SH4[k]);
+        }
+        if (conOpen && conSel == 0 && abilArm) {
+            char tb3[48];
+            sprintf(tb3, "BOLA %d - QUADRADO TROCA O ALVO", copTgt);
+            hudText(454.0f, 388.0f, 0.24f, COL(255,170,50), tb3, 150.0f);
+        }
     } else if (state == S_AIM && !isBot() && curAb() != AB_NONE) {                  /* indicador do poder */
         char ab[40];
         u64 ac;
@@ -6759,15 +6872,15 @@ static void tri(float x1, float y1, float x2, float y2, float x3, float y3, u64 
 }
 
 /* ---------- caricaturas (10 personagens, desenhadas com formas) ---------- */
-#define NCHARS 19
+#define NCHARS 20
 #define CH_MEU 18                    /* personagem criado pelo jogador */
 #define CPI 3.14159265f
 static const char *CHAR_NAME[NCHARS] = { "PINGUIM", "ROBO", "PIRATA", "NINJA", "ALIEN",
-                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL", "MEU PERSONAGEM" };
+                                         "COWBOY", "VAMPIRO", "MAGO", "VIKING", "GATO", "CHAPOLIN", "HACKER", "PAPAI NOEL", "MESTRE DO TEMPO", "GRINCH", "POSEIDON", "COVEIRO", "POLICIAL", "MEU PERSONAGEM", "CONSTRUTOR" };
 
 /* kit de cada personagem (para o modo historia e para o catalogo): taco e mesa. -1 = nao tem */
-static const int CHAR_CUE[NCHARS] = {  7, 27, 11, 10, 26, 12, 14, 28,  6, 29, 17, 16, 15, 18, 24, 25, 30, 31, -1 };
-static const int CHAR_TAB[NCHARS] = {  8,  6,  2,  5,  9, 15, 18, 16,  7, 13, 21, 20, 19, 22, 23, 24, 25, 26, -1 };
+static const int CHAR_CUE[NCHARS] = {  7, 27, 11, 10, 26, 12, 14, 28,  6, 29, 17, 16, 15, 18, 24, 25, 30, 31, -1, 33 };
+static const int CHAR_TAB[NCHARS] = {  8,  6,  2,  5,  9, 15, 18, 16,  7, 13, 21, 20, 19, 22, 23, 24, 25, 26, -1, -1 };
 static int cueChar(int c) { int i; for (i = 0; i < NCHARS; i++) if (CHAR_CUE[i] == c) return i; return -1; }
 static int effTable(void) { if (tableAuto && CHAR_TAB[charSel[0]] >= 0) return CHAR_TAB[charSel[0]]; return tableRandom ? (menuT / 150) % NTABLES : tableSel; }
 
@@ -7268,6 +7381,23 @@ static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, in
             lB(k * 10.0f, -11.0f, k * 15.5f, -13.5f, 3.0f, PRGB(232, 224, 202)); lB(k * 15.5f, -13.5f, k * 18.5f, -20.0f, 2.2f, PRGB(232, 224, 202)); lB(k * 18.5f, -20.0f, k * 18.0f, -25.0f, 1.2f, PRGB(238, 232, 214));
         }
         break; }
+    case 19: {  /* CONSTRUTOR */
+        PRgb sk = PRGB(214, 160, 120), vest = PRGB(238, 124, 24), vestD = PRGB(176, 84, 14), jeans = PRGB(54, 74, 118);
+        PRgb hat = PRGB(250, 206, 40), hatD = PRGB(206, 160, 20), steel = PRGB(170, 176, 186), wood = PRGB(150, 104, 62), refl = PRGB(226, 232, 120);
+        bodyR(vest, vestD, jeans, PRGB(60, 44, 30), sk, 1.0f, 0);
+        lR(-8.0f, 17.0f, -5.0f, cFull ? 40.0f : CUT_V, refl);                      /* faixas refletivas do colete */
+        lR(5.0f, 17.0f, 8.0f, cFull ? 40.0f : CUT_V, refl);
+        if (full) {
+            lR(-13.5f, 54.0f, 13.5f, 58.0f, LEA); lR(-2.6f, 53.6f, 2.6f, 58.4f, GOLD);   /* cinto de ferramentas */
+            lB(17.0f, 58.0f, 20.0f, 84.0f, 2.2f, wood); lR(12.0f, 52.0f, 27.0f, 60.0f, steel);   /* martelo */
+        }
+        setHead(1);
+        faceR(sk, PRGB(70, 50, 34), PRGB(52, 38, 30), PRGB(150, 90, 84), 1.0f);
+        POLY(hatD, 0, -12.0f, -5.0f, -11.0f, -12.0f, -6.0f, -16.5f, 0.0f, -17.5f, 6.0f, -16.5f, 11.0f, -12.0f, 12.0f, -5.0f, 0.0f, -7.0f);   /* capacete */
+        POLY(hat, 0, -11.0f, -6.0f, -10.0f, -12.0f, -5.5f, -15.5f, 0.0f, -16.5f, 5.5f, -15.5f, 10.0f, -12.0f, 11.0f, -6.0f, 0.0f, -8.0f);
+        lR(-1.8f, -17.0f, 1.8f, -8.5f, hatD);
+        POLY(hat, 0, -13.5f, -6.4f, 13.5f, -6.4f, 15.0f, -3.4f, 0.0f, -2.8f, -15.0f, -3.4f);                                                 /* aba */
+        break; }
     case 17: {  /* POLICIAL */
         PRgb sk = PRGB(222, 170, 134), uni = PRGB(38, 56, 112), uniD = PRGB(22, 32, 72), cap = PRGB(28, 40, 86), mus = PRGB(62, 44, 36);
         bodyR(uni, uniD, PRGB(26, 34, 70), PRGB(14, 14, 18), sk, 1.0f, 0);
@@ -7533,13 +7663,13 @@ static u64 rarCol(int r)
 }
 /* ULTRA LENDARIO: Coveiro e Chapolin | LENDARIO: Grinch e Policial | MISTICO: Vampiro, Mago, Papai Noel e Mestre do Tempo | EPICO: Hacker, Poseidon e Gato |
    SUPER RARO: Viking, Ninja e Pirata | RARO: Pinguim, Robo, Alien e Cowboy */
-static const int CHAR_RAR[NCHARS] = { 0, 0, 1, 1, 0, 0, 3, 3, 1, 2, 5, 2, 3, 3, 4, 2, 5, 4, 0 };
+static const int CHAR_RAR[NCHARS] = { 0, 0, 1, 1, 0, 0, 3, 3, 1, 2, 5, 2, 3, 3, 4, 2, 5, 4, 0, 4 };
 
 /* catalogo: ordem das fichas, por categoria (padrao, paises e depois os tacos de personagem por raridade) */
-static const int CAT[NCUES] = { 0, 1, 2, 3, 4, 5, 8, 9,   13, 19, 20, 21, 22, 23,   7, 12, 26, 27,   11, 10, 6,   16, 18, 25, 29,   14, 15, 28,   24, 31,   30, 17,   32 };
+static const int CAT[NCUES] = { 0, 1, 2, 3, 4, 5, 8, 9,   13, 19, 20, 21, 22, 23,   7, 12, 26, 27,   11, 10, 6,   16, 18, 25, 29,   14, 15, 28,   24, 31, 33,   30, 17,   32 };
 static int catPos(int c) { int i; for (i = 0; i < NCUES; i++) if (CAT[i] == c) return i; return 0; }
 #define NCATT 7                                                       /* abas do catalogo: PADRAO | PAISES | RARO | EPICO | LENDARIO | ULTRA */
-static const int CATT_S[NCATT + 1] = { 0, 8, 14, 21, 28, 30, 32, 33 };      /* 1a ficha (posicao em CAT) de cada aba */
+static const int CATT_S[NCATT + 1] = { 0, 8, 14, 21, 28, 31, 33, 34 };      /* 1a ficha (posicao em CAT) de cada aba */
 static const char *CATT_N[NCATT] = { "PADRAO", "PAISES", "RARO", "EPICO", "LENDARIO", "ULTRA", "SECRETO" };
 static int catTab(int pos) { int t, r = 0; for (t = 0; t < NCATT; t++) if (CATT_S[t] <= pos) r = t; return r; }
 
@@ -7667,13 +7797,17 @@ static void drawCueMenu(void)
             textFit(x0, 355, 0.25f, COL(215, 220, 232), "ALGEMAS: PRENDE UMA BOLA DO ADVERSARIO POR 1 JOGADA. NADA A MOVE", maxw);
             textFit(x0, 365, 0.25f, COL(215, 220, 232), "SIRENE: O ADVERSARIO JOGA SEM LINHA GUIA NA PROXIMA JOGADA", maxw);
             textFit(x0, 375, 0.25f, COL(215, 220, 232), "QUADRADO TROCA A BOLA QUE VAI SER PRESA", maxw);
+        } else if (ab == AB_CONSTRUTOR) {
+            textFit(x0, 355, 0.25f, COL(215, 220, 232), "PAREDE: 3 BLOCOS FECHAM O CAMINHO DA BOLA ALVO DO ADVERSARIO ATE A CACAPA", maxw);
+            textFit(x0, 365, 0.25f, COL(215, 220, 232), "ENTULHO: 3 BLOCOS SOLTOS EM LUGARES ALEATORIOS DA MESA", maxw);
+            textFit(x0, 375, 0.25f, COL(215, 220, 232), "OS BLOCOS DURAM ATE O FIM DA JOGADA DO ADVERSARIO. QUADRADO TROCA A BOLA", maxw);
         } else {
             textFit(x0, 357, 0.27f, COL(215, 220, 232), AD[ab][0], maxw);
             textFit(x0, 369, 0.27f, COL(215, 220, 232), AD[ab][1], maxw);
         }
         if (!abilOn) textFit(x0, 385, 0.25f, COL(255, 120, 110), "HABILIDADES DESLIGADAS NESTA PARTIDA", maxw);
         else {
-            sprintf(buf, (ab == AB_COVEIRO || ab == AB_POLICIAL || ab == AB_MARRETA) ? "O NA MIRA ARMA E TROCA O PODER - RECARGA %d TACADAS" : "APERTE O NA MIRA - RECARREGA EM %d TACADAS", AB_COOL);
+            sprintf(buf, (ab == AB_COVEIRO || ab == AB_POLICIAL || ab == AB_MARRETA || ab == AB_CONSTRUTOR) ? "O NA MIRA ARMA E TROCA O PODER - RECARGA %d TACADAS" : "APERTE O NA MIRA - RECARREGA EM %d TACADAS", AB_COOL);
             textFit(x0, 385, 0.25f, COL(0, 255, 200), buf, maxw);
         }
     } else {
@@ -10696,6 +10830,33 @@ static void drawCopMarks(void)
         ringN(bx, by, R + 6.5f + bob * 0.4f, 1.2f, 24, CA(255, 214, 40, 0x40));
         tri(bx - 6, by - R - 18 - bob, bx + 6, by - R - 18 - bob, bx, by - R - 9 - bob, COL(255,214,40));
     }
+    if (state == S_AIM && !isBot() && abilArm && curAb() == AB_CONSTRUTOR && conOpen && conSel == 0 && copTgt > 0 && b[copTgt].in) {   /* alvo e previa da parede */
+        float bx = b[copTgt].x, by = b[copTgt].y, bob = 3.0f * sinf(menuT * 0.2f), wx[BLK_MAX], wy[BLK_MAX];
+        int k;
+        ringN(bx, by, R + 3.5f, 1.8f, 24, CA(255, 170, 50, 0x7c));
+        ringN(bx, by, R + 6.5f + bob * 0.4f, 1.2f, 24, CA(255, 170, 50, 0x40));
+        tri(bx - 6, by - R - 18 - bob, bx + 6, by - R - 18 - bob, bx, by - R - 9 - bob, COL(255,170,50));
+        blkWallPos(copTgt, wx, wy);
+        for (k = 0; k < BLK_MAX; k++) {
+            rect(wx[k] - BLK_H, wy[k] - BLK_H, wx[k] + BLK_H, wy[k] + BLK_H, CA(255, 170, 50, 0x30));
+            outlineRect(wx[k] - BLK_H, wy[k] - BLK_H, wx[k] + BLK_H, wy[k] + BLK_H, COL(255, 170, 50));
+        }
+    }
+    if (state != S_REPLAY && blkN > 0) {                              /* CONSTRUTOR: blocos de tijolo */
+        int k;
+        for (k = 0; k < blkN; k++) {
+            float x = blkX[k], y = blkY[k], h = BLK_H;
+            rect(x - h + 2.0f, y - h + 3.0f, x + h + 2.0f, y + h + 3.0f, CA(0, 0, 0, 0x40));          /* sombra */
+            rect(x - h, y - h, x + h, y + h, COL(176, 92, 58));
+            rect(x - h, y - h, x + h, y - h + 3.0f, COL(214, 128, 88));                               /* topo claro */
+            rect(x - h, y + h - 3.0f, x + h, y + h, COL(120, 58, 38));                                /* base escura */
+            line(x - h, y, x + h, y, CA(60, 28, 18, 0xd0));                                           /* argamassa */
+            line(x, y - h, x, y, CA(60, 28, 18, 0xd0));
+            line(x - h * 0.5f, y, x - h * 0.5f, y + h, CA(60, 28, 18, 0xd0));
+            line(x + h * 0.5f, y, x + h * 0.5f, y + h, CA(60, 28, 18, 0xd0));
+            outlineRect(x - h, y - h, x + h, y + h, COL(70, 34, 24));
+        }
+    }
     if (state == S_AIM && !isBot() && abilArm && curAb() == AB_POLICIAL && copSel == 0 && copTgt > 0 && b[copTgt].in) {   /* alvo das algemas */
         float bx = b[copTgt].x, by = b[copTgt].y, bob = 3.0f * sinf(menuT * 0.2f);
         ringN(bx, by, R + 3.5f, 1.8f, 24, CA(255, 230, 60, 0x7c));
@@ -11465,6 +11626,19 @@ static void useAbility(void)
         else setmsg("SIRENE PRONTA (O: TROCAR)");
         return;
     }
+    if (ab == AB_CONSTRUTOR) {                            /* O: abre o seletor e passa PAREDE > ENTULHO > fechar */
+        const char *why;
+        if (!conOpen) { conOpen = 1; conSel = 0; } else conSel++;
+        if (conSel > 1) { conOpen = 0; conSel = 0; abilArm = 0; setmsg("HABILIDADE CANCELADA: CONSTRUTOR"); return; }
+        why = conWhy(conSel);
+        abilArm = (why == NULL);
+        if (conSel == 0 && abilArm) copTgt = copBest();   /* alvo inicial: a bola do adversario mais perto da cacapa */
+        SFX(SFX_ABIL, 70);
+        if (why) setmsg(why);
+        else if (conSel == 0) { sprintf(tb, "PAREDE NA BOLA %d (QUADRADO TROCA O ALVO)", copTgt); setmsg(tb); }
+        else setmsg("ENTULHO PRONTO: 3 BLOCOS NA MESA (O: TROCAR)");
+        return;
+    }
     if (ab == AB_MARRETA) {                               /* O: abre o seletor e passa CORNETA > CHIQUITOLINA > MARRETA BIONICA > fechar */
         const char *why;
         if (!chOpen) { chOpen = 1; chSel = 0; } else chSel++;
@@ -11711,6 +11885,12 @@ int main(int argc, char *argv[])
                             int nt = cornNext(copTgt, 1);
                             if (nt > 0) copTgt = nt;
                             sprintf(tb2, "CORNETA NA BOLA %d", copTgt); setmsg(tb2);
+                        }
+                        else if (curAb() == AB_CONSTRUTOR && conOpen && conSel == 0 && abilArm) {   /* CONSTRUTOR: QUADRADO troca a bola da parede */
+                            char tb2[48];
+                            int nt = copNext(copTgt, 1);
+                            if (nt > 0) copTgt = nt;
+                            sprintf(tb2, "PAREDE NA BOLA %d", copTgt); setmsg(tb2);
                         }
                         else if (curAb() == AB_POLICIAL && copOpen && copSel == 0 && abilArm) {   /* POLICIAL: QUADRADO troca a bola que sera presa */
                             char tb2[48];
