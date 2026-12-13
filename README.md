@@ -5,6 +5,16 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Personagem ILUSIONISTA e Construtor so contra o adversario (novo)
+**ILUSIONISTA** (lendario): novo personagem na escolha de personagem, com o taco **VARA MAGICA**. Na mira, **O** abre o seletor e passa **TROCA > CARTOLA > CORINGA > fechar** (a recarga e de `AB_COOL` tacadas, igual aos outros personagens, e vale para os tres poderes).
+- **TROCA**: a branca troca de lugar com uma bola **sua** e voce mira de la, na mesma tacada. **QUADRADO** escolhe a bola (comeca na sua bola mais longe da branca) e **X teleporta** (nao atira; depois, X de novo carrega a forca). Mesa aberta: qualquer bola, menos a 8. Nao vale em bola presa (algemas/corneta). Fica em `trocaDo()`, `ilCand()`, `ilNext()`, `ilBest()`
+- **CARTOLA**: uma bola do adversario **some da mesa** (nunca a bola 8) e **volta na jogada dele**, num ponto aleatorio longe das cacapas (minimo 75 px) e das outras bolas. **QUADRADO** troca o alvo. Enquanto some, nao existe para a fisica nem para a falta. Se voce joga de novo, ela continua fora ate a vez do adversario. Fica em `hatCand()`, `hatReturn()` (chamada junto do fim de jogada, ao lado dos blocos do Construtor)
+- **CORINGA** (ideia minha, troque se quiser outro): a falta ou o suicidio da tacada e **perdoado** (usa o mesmo perdao do Gato, sem jogar de novo)
+- Variaveis: `ilSel`, `ilOpen`, `ilTgt`, `hatBall`, `hatOwner`. O taco e o indice 34 de `CUES` (aba LENDARIO do catalogo); o personagem e o 20 (`NCHARS` 21). O BOT nao usa os poderes do Ilusionista
+- **Nao foi compilado nem testado no PS2**, so conferido o equilibrio de chaves/parenteses no PC
+
+**CONSTRUTOR**: os blocos (PAREDE e ENTULHO) agora **so batem nas bolas do adversario**. As suas bolas atravessam os blocos, e a branca atravessa so na **sua** vez (na vez do adversario ela bate nos blocos). Com a mesa aberta (ainda sem grupos) os blocos continuam duros para todas as bolas, porque ainda nao se sabe de quem e cada bola. Fica em `blkPass()` no `main.c`
+
 ## Visual HD: bordas lisas, sombras suaves e qualidade automatica (novo)
 - **Antisserrilhado (AA1 do GS)**: linhas, contornos de discos e elipses e a **silhueta das bolas** saem lisos, sem degraus. So vale para cores opacas; as translucidas ficam como antes
 - **Sombras e brilhos com degrade radial**: a sombra das bolas, o halo em volta delas e o brilho de verniz usam um disco que some suavemente (antes eram discos empilhados com faixas visiveis)
