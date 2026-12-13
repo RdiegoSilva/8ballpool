@@ -19,16 +19,22 @@ O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela n
 - **Forca bruta**: com 8 tacadas e 60% delas acima de 90% de forca, a barra de forca fica 25% mais rapida
 - Um evento por tacada; a mensagem aparece quando comeca a jogada do BOT. Fica em `rvEval()`, `rvNotePower()` e nos ganchos de `startStrike()`, da fisica das cacapas e da barra de forca
 
-## LIGA DOS 21 (novo, estilo Brasileirao)
-Novo cartao **LIGA DOS 21** no menu inicial (amarelo e verde). Os cartoes do menu agora sao 9, entao ficaram com 64 px de largura (titulo em fonte um pouco menor).
-- **Campeonato de pontos corridos**: cada um dos 21 personagens e um time. Todos jogam contra todos: **turno unico** (21 rodadas, cada time folga uma vez) ou **turno e returno** (42 rodadas, premio em dobro). Vitoria = 3 pontos (nao ha empate). Seu time e o personagem escolhido na hora de criar a temporada
-- **Seus jogos** sao partidas **MINI** de verdade contra o BOT, no estilo do adversario (agressivo, defensivo etc.). O nivel do BOT segue a **forca do time** (tabela `LG_RATE`, com variacao de ±6 por temporada): os times fortes (Mestre do Tempo, Ilusionista, Hacker, Poseidon...) sao Mestre/Lendario. Os outros jogos da rodada sao sorteados pela forca de cada time, depois que a sua partida acaba
-- **Placar em bolas**: o vencedor faz 3 e o perdedor 0, 1 ou 2 (bolas que ele encacapou). Dai saem **BP** (bolas pro), **SB** (saldo de bolas) e os **artilheiros**. Desempate: pontos, vitorias, saldo, bolas pro
-- **Telas** (dentro do estado `S_OVER`, igual ao SINUCA RUN): menu da liga (jogar rodada, tabela, resultados, artilheiros, nova temporada), **tabela** com zonas (verde = LIBERTADORES, 1o ao 4o; azul = SUL-AMERICANA, 5o e 6o; vermelho = REBAIXAMENTO, 18o ao 21o; sua linha em dourado), resultados da ultima rodada e top 10 de artilheiros. Depois de cada partida, X abre os resultados da rodada
-- **Premio** ao fim da temporada (por posicao): 1o 800, 2o 500, 3o 350, 4o 250, 5o e 6o 120, ate o 17o 60, rebaixados 20 (em dobro no turno e returno). Nao ha rebaixamento de verdade: so a zona vermelha na tabela
-- **Save proprio**: `mc0:8BALLREIS/liga.sav` (com checksum). Voce pode sair e continuar a temporada depois; nao mexe no `perfil.sav` nem no `loja.sav`
-- Na pausa da liga o "reiniciar partida" some. Se voce sair no meio de uma partida, ela nao conta e voce joga a rodada de novo
-- Fica em `ligaNew()`, `ligaPlay()`, `ligaMatchEnd()` (chamada de `shopAward()`), `ligaFinishRound()`, `ligaInput()` e `drawLigaOverlay()`. Fixture pelo metodo do circulo: `a = (r+k)%21`, `b = (r+19-k)%21`, folga `(r+20)%21`. **Nao foi compilado nem testado no PS2**
+## LIGA DOS 21 (estilo Brasileirao, com series, copas e Mundial)
+Cartao **LIGA DOS 21** no menu inicial. Os 21 personagens sao times, divididos em duas series.
+- **Series**: **SERIE A** (12 times: o seu mais os 11 mais fortes) e **SERIE B** (9 times). Pontos corridos em **turno unico** (A: 11 rodadas, B: 9) ou **turno e returno** (22 / 18, premio em dobro). Vitoria = 3 pontos, sem empate. Os 3 ultimos da A **caem** e os 3 primeiros da B **sobem** na temporada seguinte (vale para o seu time tambem)
+- **Seus jogos** sao partidas de verdade contra o BOT (estilo do adversario). Antes de cada jogo ha a tela **ANTES DA PARTIDA**: modo de jogo (padrao MINI), dificuldade (automatica pela forca do time `LG_RATE` ou fixa) e tempo por jogada. A liga e **sem poderes e so com o taco padrao**. Os outros jogos da rodada (das duas series) sao sorteados pela forca de cada time
+- **Placar em bolas**: o vencedor faz 3 e o perdedor 0, 1 ou 2. Dai saem BP, SB e os artilheiros. Desempate: pontos, vitorias, saldo, bolas pro
+- **Copa Nacional**: no meio da temporada, mata-mata de 8 times (o seu + 7 sorteados das duas series): quartas, semifinal e final, jogadas em sequencia. Premios: 100 / 200 / 400 para quem perde (quartas / semi / final) e 800 para o campeao
+- **Copas continentais** (depois da ultima rodada, so para a Serie A): **Libertadores** (1o ao 4o) e **Sul-Americana** (5o ao 8o), cada uma com semifinal (1x4, 2x3) e final. Campeao da Libertadores 1500, vice 600; Sul-Americana 700 / 300; quem perde na semi leva 250 / 120. Se o seu time esta numa copa, ela aparece no menu da liga; se nao, e simulada
+- **Mundial**: o campeao da Libertadores enfrenta o campeao europeu (um personagem de fora da Libertadores, BOT um nivel acima). Campeao 3000, perdedor 800
+- **Tempo**: nas copas (mata-mata) o padrao e 15 s por jogada; na liga normal e sem tempo. O mata-mata do torneio tambem usa 15 s como padrao
+- **Premio da temporada**: Serie A 1o 800, 2o 500, 3o 350, 4o 250, 5o ao 8o 120, 9o 60, rebaixados 20. Serie B 1o 150, 2o 100, 3o 70, 4o ao 6o 40, resto 20 (em dobro no turno e returno)
+- **Sala de Trofeus e Historico** (menu da liga): contadores de titulos (Libertadores, Sul-Americana, Mundial, Copa Nacional, Serie A, Serie B) e as ultimas 8 temporadas (serie, lugar, campeao, subiu/caiu, titulos)
+- **Save proprio**: `mc0:8BALLREIS/liga.sav` (com checksum; guarda tambem os titulos e o historico). Saves de versoes anteriores nao carregam
+- Codigo em `src/liga_slots.inc` (`ligaNew()`, `ligaPairs()`, `ligaFinishRound()`, `ligaSeasonEnd()`, `cupAuto()`, `natStart()`, `histSync()`) e `src/run_liga_ui.inc` (`ligaPlay()`, `ligaMatchEnd()`, `ligaInput()`, `drawLigaOverlay()`). **Nao foi compilado nem testado no PS2**
+
+## SALVAR / CARREGAR (5 slots)
+Em **OPCOES > SALVAR E CARREGAR**. Cada slot (`mc0:8BALLREIS/slot1.sav` .. `slot5.sav`) guarda uma copia de todo o progresso: loja, perfil, opcoes e liga. Cada slot mostra o numero do salvamento (`SALVO #n`, o mais recente marcado com `(ULTIMO)`), personagem, serie, temporada, moedas e vitorias. Salvar sobre um slot ocupado e carregar pedem confirmacao. Sempre que o jogo grava no memory card aparece um **icone de cartao** no canto superior direito (verde = salvo, vermelho = erro).
 
 ## SINUCA RUN: mapa, loja e eventos (novo)
 A corrida agora e um **mapa de 9 andares x 3 colunas**. Voce escolhe o proximo no entre os ligados ao seu (mesma coluna ou vizinha); no primeiro andar pode ir a qualquer coluna. Ao sair do cartao SINUCA RUN voce ve o mapa, sem partida.
@@ -533,7 +539,38 @@ make
 ```
 Gera `pool8.elf` (requer PS2SDK e gsKit; rode no PCSX2 ou no PS2).
 O player de músicas usa audsrv, fileXio, USB (BDM) e o decodificador MP3 minimp3 (domínio público, já incluso em `minimp3.h`). Os módulos `.irx` do PS2SDK são embutidos no `.elf` pelo Makefile.
-Arquivos: `main.c`, `music.c`, `music.h`, `minimp3.h`, `Makefile`.
+Arquivos: `main.c`, `src/*.inc`, `music.c`, `music.h`, `minimp3.h`, `Makefile`.
+
+### Estrutura do codigo
+O jogo e **uma unica unidade de compilacao**: `main.c` so inclui as partes de `src/` na ordem abaixo e contem o `main()`. A ordem importa (funcoes `static` precisam ser definidas antes de usadas), entao nao reordene os `#include`.
+
+| Arquivo | Conteudo |
+|---|---|
+| `src/config.inc` | includes, constantes (`BALL_R` = raio da bola), camera e tabelas de dados |
+| `src/gfx.inc` | desenho basico, antisserrilhado, fonte, medidor de FPS |
+| `src/balls_replay.inc` | bolas 3D com textura e replay |
+| `src/logic.inc` | logica do jogo e dados da tela de versus |
+| `src/shop_save.inc` | loja: moedas, itens e save no memory card |
+| `src/liga_slots.inc` | liga (series, copas, Mundial), slots de salvar/carregar |
+| `src/bot_input.inc` | BOT e entrada do controle |
+| `src/tables.inc` | desenho do jogo e mesas tematicas |
+| `src/table_preview.inc` | previa da mesa e desenhos auxiliares |
+| `src/characters.inc` | personagens e MEU PERSONAGEM |
+| `src/menus.inc` | menu animado, visual dos menus, fim de jogo, configurar partida, torneio, seletor |
+| `src/run_liga_ui.inc` | SINUCA RUN e telas da liga |
+| `src/setup_options.inc` | seletor de modo, opcoes, chaveamento do torneio |
+| `src/shop_ui.inc` | efeitos e tela da loja |
+| `src/game_screens.inc` | menu inicial, pausa, moeda, versus, 1a pessoa, habilidades |
+
+Evite macros de uma letra (o antigo `R` colidia com variaveis locais e quebrou o build); use nomes como `BALL_R`.
+
+### Avisos como erro
+No `Makefile`, depois dos `include` do PS2SDK:
+```
+EE_CFLAGS += -Werror=format -Werror=return-type -Werror=implicit-function-declaration -Werror=int-conversion -Werror=incompatible-pointer-types
+main.o: $(wildcard src/*.inc)
+```
+A primeira linha faz o build falhar em erros que quase sempre sao bug de verdade (formato do `printf` errado, funcao sem `return`, funcao nao declarada). A segunda faz o `make` recompilar o `main.o` quando um `.inc` muda (o Makefile nao enxerga `#include` sozinho).
 
 ## Coveiro (ultra lendário) e mesa Cemitério
 
