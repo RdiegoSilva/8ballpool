@@ -88,7 +88,10 @@ static int tTable = -1;                           /* torneio: mesa da partida at
 static int tAbil;                                 /* regra do torneio: 1 = com habilidades (voce escolhe o taco), 0 = so taco CLASSICO */
 static int tourney, tRound, tOpp, tPM, tRes, tChamp;   /* tRes: 0 antes da partida, 1 avancou, 2 eliminado, 3 campeao */
 static int tSlot[4][8], tChar[8];                      /* tSlot[rodada][posicao] = competidor (0 = voce, -1 = ainda nao definido) */
-static char tName[8][12];
+static char tName[8][24];
+static int tDuo, tSeat;                                 /* tDuo: amigo no torneio (competidor 1). tSeat: competidor sentado no lugar 0 da partida atual */
+static int tCue[2];                                     /* taco de cada jogador humano no torneio */
+#define THUM(c) ((c) == 0 || (tDuo && (c) == 1))        /* competidor controlado por gente? */
 /* habilidades dos tacos de personagem (O na mira usa a habilidade; recarrega em AB_COOL tacadas) */
 enum { AB_NONE, AB_TIRO, AB_CONGELAR, AB_SUGAR, AB_CHAMINE, AB_HACK, AB_FOGO, AB_CORTE, AB_MARE, AB_MARRETA, AB_TEMPO, AB_GRINCH, AB_BAGUNCA, AB_MAREALTA, AB_RASTREIO, AB_IMA, AB_MALDICAO, AB_VIDAS, AB_COVEIRO, AB_ENTERRO, AB_COVA, AB_RESSUS, AB_POLICIAL, AB_PRENDER, AB_SIRENE, AB_CORNETA, AB_CHIQUI, AB_BIONICA, NAB };
 static const char *AB_NAME[NAB] = { "", "TIRO", "CONGELAR", "SUGAR", "CHAMINE", "HACK", "FOGO", "CORTE", "MARE", "CHAPOLIN", "TEMPO", "GRINCH", "BAGUNCA", "MARE ALTA", "RASTREIO", "IMA", "MALDICAO", "NOVA VIDA", "COVEIRO", "ENTERRO", "COVA", "RESSUSCITAR", "POLICIAL", "ALGEMAS", "SIRENE", "CORNETA", "CHIQUITOLINA", "MARRETA BIONICA" };
@@ -2184,7 +2187,8 @@ static const char *pname(int pl)
     if (duo) return (pl == 1 && mode == 0) ? B[member[1]] : H[pl][member[pl]];
     return pname1(pl);
 }
-static const char *pname1(int pl) { return (pl == 1 && mode == 0) ? (tourney ? tName[tOpp] : "BOT") : pnames[pl]; }
+static const char *pname1(int pl) { if (tourney) return tName[pl ? tOpp : tSeat];
+    return (pl == 1 && mode == 0) ? "BOT" : pnames[pl]; }
 static int botCue;                                       /* MESTRE: taco que o bot escolheu para esta tacada */
 static int botMaster(void) { return mode == 0 && cur == 1 && botLevel >= 4 && abilOn && !onlyClassic; }   /* dificuldade MESTRE: o bot usa tacos e poderes */
 /* MESTRE: na tacada da bola 8 e preciso escolher (cantar) a cacapa; a bola 8 cair em outra cacapa e derrota */
@@ -3058,7 +3062,7 @@ static void respot(int id, float x, float y)
 static void seqConta(void);
 static void endTurn(int foul, int ownPocket)
 {
-    if (!training && cur == 0) { if (ownPocket && !foul) seqConta(); else seqNow = 0; }
+    if (!training && cur == 0 && !(tourney && tSeat)) { if (ownPocket && !foul) seqConta(); else seqNow = 0; }
     char buf[64];
     int forgiven = 0, saved = 0, keep = abilExtra, kept = 0;   /* keep: NOVA VIDA do gato */
     int spawnB = vampOn(cur) && bloodShot, shooter = cur;     /* MORCEGOS depois da SEDE DE SANGUE */
@@ -3300,6 +3304,7 @@ static void shopInit(void)
 /* moedas que o jogador ganha se vencer a partida (o HUD mostra esse valor no centro, como o pote do 8 Ball Pool) */
 static int prizeWin(void)
 {
+    if (tourney && tSeat) return 0;                     /* partida do amigo contra o BOT: sem moedas do jogador 1 */
     if (mode == 0) return tourney ? (tRound == 2 ? 200 : 60) : 25 + 15 * botLevel;
     return 15;
 }
@@ -3315,6 +3320,7 @@ static void seqConta(void)                      /* sequencia de bolas do jogador
 static void shopAward(int w)
 {
     int e;
+    if (tourney && tSeat) { shLastEarn = 0; return; }
     if (mode == 0) {
         if (w == 0) e = prizeWin();
         else e = tourney ? 10 : 8;
@@ -7984,7 +7990,7 @@ static void drawOverScreen(void)
     float cxs[2] = { 160.0f, 480.0f }, wx = cxs[w], jump = (0.5f + 0.5f * sinf(tt * 0.05f)) * 2.0f * ent;
     int *ws = mode == 0 ? winsBot : winsVs;
     const char *hint = tourney ? "X: CONTINUAR" : "X: REVANCHE   START: MENU";
-    const char *tit = (tourney && tRound == 2 && w == 0) ? "CAMPEAO" : "VENCEDOR";
+    const char *tit = (tourney && tRound == 2 && (w == 0 || mode == 1)) ? "CAMPEAO" : "VENCEDOR";
     int gv = (charSel[w] == 16);                         /* coveiro venceu */
     char buf[64];
 
@@ -8061,7 +8067,7 @@ static void drawOverScreen(void)
     }
 
     /* resultado, placar e dica (sem sobrepor: cada um na sua linha) */
-    if (tourney) { if (youLost) sprintf(buf, "%s VENCEU... VOCE ESTA ELIMINADO!", tName[tOpp]); else sprintf(buf, "VOCE VENCEU %s!", tName[tOpp]); }
+    if (tourney) sprintf(buf, "%s VENCEU %s!", pname(w), pname(1 - w));
     else if (mode == 0) strcpy(buf, youLost ? "O BOT VENCEU... TENTE DE NOVO!" : "VOCE VENCEU O BOT!");
     else sprintf(buf, "PARABENS, %s!", pname(w));
     textC(318.0f, 0.4f, youLost ? COL(255,190,180) : COL(255,245,190), buf);
@@ -8075,8 +8081,8 @@ static void drawOverScreen(void)
 }
 
 /* ---------- configuracao da partida e nome do jogador 2 ---------- */
-enum { SR_OPP, SR_LVL, SR_TIME, SR_MODE, SR_TABLE, SR_BALLS, SR_C0, SR_C1, SR_CH0, SR_CH1, SR_WB, SR_GD, SR_GO, SR_NEXT, SR_ABIL, SR_TAUTO, SR_RPL, SR_CLS, NSR };
-#define SOLO (tourney || training)          /* so um jogador escolhe personagem (torneio e treino) */
+enum { SR_OPP, SR_LVL, SR_TIME, SR_MODE, SR_TABLE, SR_BALLS, SR_C0, SR_C1, SR_CH0, SR_CH1, SR_WB, SR_GD, SR_GO, SR_NEXT, SR_ABIL, SR_TAUTO, SR_RPL, SR_CLS, SR_TFR, NSR };
+#define SOLO ((tourney && !tDuo) || training)          /* so um jogador escolhe personagem (torneio e treino) */
 #define NSTEPS 4                          /* configurar partida em etapas: 0 partida, 1 personagens, 2 mesa e bolas, 3 bola branca e guia */
 static int setStep;
 static int oppSel, setSel;                 /* adversario: 0 = BOT, 1 = outro jogador */
@@ -8090,6 +8096,7 @@ static int setRows(int *v)                 /* linhas visiveis da etapa atual */
     switch (setStep) {
     case 0:
         if (!tourney && !training) v[n++] = SR_OPP;
+        if (tourney) v[n++] = SR_TFR;
         if (oppSel == 0 && !training) v[n++] = SR_LVL;
         if (oppSel == 1 || tourney) v[n++] = SR_TIME;                          /* tempo: versus e torneio */
         if (!training) { v[n++] = SR_ABIL; v[n++] = SR_CLS; }                  /* habilidades e so taco padrao: BOT, versus e torneio */
@@ -8169,72 +8176,104 @@ static void cycleChar(int pl, int d)       /* cada jogador usa um personagem dif
 }
 
 /* ---------- torneio mata-mata ---------- */
-static const char *TBOT[12] = { "BRUNO", "LUCAO", "TONHO", "DUDU", "MARCOS", "PEDRAO", "ZECA", "CARLAO", "NANDO", "TIAGO", "JUNIOR", "RAFA" };
-
-static void tourneyPrepare(void)                 /* simula as outras partidas da rodada e acha o rival do jogador */
+static void tourneyNext(void)                    /* escolhe a proxima partida com jogador humano (a que ainda nao tem vencedor) */
 {
-    int n = 8 >> tRound, m, t;
-    do { t = (int)(rnd() % NTABLES); } while (t == tTable);   /* a mesa muda a cada partida do torneio */
-    tTable = t;
-    for (m = 0; m < n / 2; m++) {
+    int m, t;
+    for (m = 0; m < (8 >> tRound) / 2; m++) {
         int a = tSlot[tRound][2 * m], c = tSlot[tRound][2 * m + 1];
-        if (a == 0 || c == 0) { tOpp = (a == 0) ? c : a; tPM = m; }
-        else tSlot[tRound + 1][m] = (rnd() & 1) ? a : c;
+        if (tSlot[tRound + 1][m] >= 0 || !(THUM(a) || THUM(c))) continue;
+        tPM = m;
+        if (THUM(a) && THUM(c))  { tSeat = 0; tOpp = 1; }          /* voce contra o amigo */
+        else if (THUM(a))        { tSeat = a; tOpp = c; }
+        else                     { tSeat = c; tOpp = a; }
+        do { t = (int)(rnd() % NTABLES); } while (t == tTable);    /* a mesa muda a cada partida do torneio */
+        tTable = t;
+        return;
     }
 }
 
-static void tourneyBegin(void)                   /* sorteia rivais, personagens e chaves */
+static int tourneyPending(void)                  /* ainda falta partida de jogador humano nesta rodada? */
 {
-    int i, j, t, n = 0, ids[NCHARS], nm[12], ord[8];
+    int m;
+    for (m = 0; m < (8 >> tRound) / 2; m++)
+        if (tSlot[tRound + 1][m] < 0) return 1;
+    return 0;
+}
+
+static void tourneyPrepare(void)                 /* simula as partidas so de BOTs da rodada e marca a proxima dos jogadores */
+{
+    int m;
+    for (m = 0; m < (8 >> tRound) / 2; m++) {
+        int a = tSlot[tRound][2 * m], c = tSlot[tRound][2 * m + 1];
+        if (!THUM(a) && !THUM(c)) tSlot[tRound + 1][m] = (rnd() & 1) ? a : c;
+    }
+    tourneyNext();
+}
+
+static void tourneyBegin(void)                   /* sorteia personagens e chaves */
+{
+    int i, j, t, n = 0, ids[NCHARS], ord[8], nh = tDuo ? 2 : 1;
     for (i = 0; i < 4; i++) for (j = 0; j < 8; j++) tSlot[i][j] = -1;
-    for (i = 0; i < NCHARS; i++) if (i != charSel[0]) ids[n++] = i;
+    for (i = 0; i < NCHARS; i++) if (i != CH_MEU && i != charSel[0] && !(tDuo && i == charSel[1])) ids[n++] = i;
     for (i = n - 1; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
-    for (i = 0; i < 12; i++) nm[i] = i;
-    for (i = 11; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = nm[i]; nm[i] = nm[j]; nm[j] = t; }
-    tChar[0] = charSel[0]; strcpy(tName[0], pnames[0]);
-    for (i = 1; i < 8; i++) { tChar[i] = ids[i - 1]; strcpy(tName[i], TBOT[nm[i - 1]]); }
+    for (i = 0; i < nh; i++) {                   /* jogadores: nome digitado */
+        tChar[i] = charSel[i]; strcpy(tName[i], pnames[i]);
+        tCue[i] = (!tClassic && CHAR_CUE[charSel[i]] >= 0) ? CHAR_CUE[charSel[i]] : 0;   /* regra: so o taco CLASSICO (ou, sem a regra, o taco do seu personagem) */
+    }
+    for (i = nh; i < 8; i++) { tChar[i] = ids[i - nh]; snprintf(tName[i], sizeof tName[i], "%s", CHAR_NAME[tChar[i]]); }   /* rivais: so o nome do personagem */
     for (i = 0; i < 8; i++) ord[i] = i;
-    for (i = 7; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
+    for (i = 7; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ord[i]; ord[i] = ord[j]; ord[j] = t; }   /* posicao na chave: o amigo pode cair contra voce ja na estreia */
     for (i = 0; i < 8; i++) tSlot[0][i] = ord[i];
-    tRound = 0; tRes = 0; tChamp = -1; mode = 0; tTable = -1;
-    cueSel[0] = (!tClassic && CHAR_CUE[charSel[0]] >= 0) ? CHAR_CUE[charSel[0]] : 0;   /* regra: so o taco CLASSICO (ou, sem a regra, o taco do seu personagem) */
-    cueSel[1] = 0;
+    tRound = 0; tRes = 0; tChamp = -1; mode = 0; tTable = -1; tSeat = 0;
     tourneyPrepare();
     state = S_BRACKET;
 }
 
-static void tourneyPlay(void)                    /* comeca a partida da rodada atual */
+static void tourneyPlay(void)                    /* comeca a proxima partida */
 {
-    charSel[1] = tChar[tOpp];
-    if (onlyClassic) cueSel[0] = 0;
-    cueSel[1] = 0;
+    int vs = THUM(tOpp);
+    charSel[0] = tChar[tSeat]; charSel[1] = tChar[tOpp];
+    cueSel[0] = onlyClassic ? 0 : tCue[tSeat];
+    cueSel[1] = (vs && !onlyClassic) ? tCue[tOpp] : 0;
     rs += 7919 + menuT;
-    vsBegin(0);
+    vsBegin(vs ? 1 : 0);
 }
 
 static void tourneyAfter(void)                   /* chamado ao sair da tela de fim de partida */
 {
-    if (winner == 0) {
-        tSlot[tRound + 1][tPM] = 0;
-        if (tRound == 2) { tChamp = 0; tRes = 3; stats[ST_TORN]++; prSave(); }
-        else { tRound++; tourneyPrepare(); tRes = 1; }
+    int win = winner == 0 ? tSeat : tOpp, r, m;
+    if (!onlyClassic) { tCue[tSeat] = cueSel[0]; if (mode == 1) tCue[tOpp] = cueSel[1]; }
+    tSlot[tRound + 1][tPM] = win;
+    if (tourneyPending()) { tourneyNext(); tRes = 0; }          /* o outro jogador ainda tem a partida dele nesta fase */
+    else if (tRound == 2) {
+        tChamp = win; tRes = THUM(win) ? 3 : 2;
+        if (win == 0) { stats[ST_TORN]++; prSave(); }
     } else {
-        int r, m;
-        tSlot[tRound + 1][tPM] = tOpp;
-        for (r = tRound + 1; r < 3; r++)         /* eliminado: o resto do torneio e simulado */
-            for (m = 0; m < (8 >> r) / 2; m++)
-                tSlot[r + 1][m] = (rnd() & 1) ? tSlot[r][2 * m] : tSlot[r][2 * m + 1];
-        tChamp = tSlot[3][0]; tRes = 2;
+        int vivo = 0;
+        for (m = 0; m < (8 >> (tRound + 1)); m++) if (THUM(tSlot[tRound + 1][m])) vivo = 1;
+        if (vivo) { tRound++; tourneyPrepare(); tRes = 1; }
+        else {
+            for (r = tRound + 1; r < 3; r++)     /* jogadores eliminados: o resto do torneio e simulado */
+                for (m = 0; m < (8 >> r) / 2; m++)
+                    tSlot[r + 1][m] = (rnd() & 1) ? tSlot[r][2 * m] : tSlot[r][2 * m + 1];
+            tChamp = tSlot[3][0]; tRes = 2;
+        }
     }
     state = S_BRACKET;
+}
+
+static void tourneyExit(void)                    /* sai do torneio e devolve os personagens escolhidos */
+{
+    charSel[0] = tChar[0]; if (tDuo) charSel[1] = tChar[1];
+    tourney = 0; tSeat = 0;
 }
 
 static void bracketInput(u32 pr)
 {
     if (pr & (PAD_CROSS | PAD_START)) {
         if (tRes <= 1) tourneyPlay();
-        else { tourney = 0; menuInit(); state = S_MENU; }
-    } else if (pr & PAD_SELECT) { tourney = 0; menuInit(); state = S_MENU; }
+        else { tourneyExit(); menuInit(); state = S_MENU; }
+    } else if (pr & PAD_SELECT) { tourneyExit(); menuInit(); state = S_MENU; }
 }
 
 /* ---------- SELETOR DE PERSONAGEM (etapa 1): grade de retratos, cursor por jogador, pedestais e PRONTO ---------- */
@@ -8359,7 +8398,7 @@ static void confirmName(void)
     while (n > 0 && nameBuf[n - 1] == ' ') n--;
     nameBuf[n] = 0; nameLen = n;
     strcpy(pnames[nameWho], n > 0 ? nameBuf : (nameWho ? "JOGADOR 2" : "JOGADOR 1"));
-    if (nameWho == 0 && oppSel == 1) { nameOpen(1); return; }       /* versus: agora o nome do jogador 2 */
+    if (nameWho == 0 && (oppSel == 1 || (tourney && tDuo))) { nameOpen(1); return; }       /* versus: agora o nome do jogador 2 */
     startMatch();
 }
 
@@ -8391,6 +8430,7 @@ static void setupInput(u32 pr)
     if (d == 0) return;
     switch (row) {
     case SR_OPP:   { int v2 = (oppSel + 2 * duoSel + (d < 0 ? 3 : 1)) % 4; oppSel = v2 & 1; duoSel = v2 >> 1; } break;
+    case SR_TFR:   tDuo = !tDuo; break;
     case SR_LVL:   botLevel = (botLevel + d + NLEVELS) % NLEVELS; break;
     case SR_TIME:  timeSel = (timeSel + d + NTIMES) % NTIMES; break;
     case SR_MODE:  gmode = (gmode + d + NGM) % NGM; break;
@@ -8500,7 +8540,7 @@ static void csPed(int pl, float px)                               /* pedestal: o
     int on = hot || rdy;
     u64 ac = on ? COL(CSC[pl][0], CSC[pl][1], CSC[pl][2]) : COL(70,80,104);
     const char *nm = charRand[pl] ? "ALEATORIO" : CHAR_NAME[ci], *st;
-    const char *who = (oppSel == 0 && (pl & 1)) ? (duoSel ? (pl == 1 ? "BOT 1" : "BOT 2") : "BOT") : (pl == 2 ? "JOGADOR 3" : (pl == 3 ? "JOGADOR 4" : pnames[pl]));
+    const char *who = (oppSel == 0 && !(tourney && tDuo) && (pl & 1)) ? (duoSel ? (pl == 1 ? "BOT 1" : "BOT 2") : "BOT") : (pl == 2 ? "JOGADOR 3" : (pl == 3 ? "JOGADOR 4" : pnames[pl]));
     u64 sc;
     int k;
     if (on) {                                                    /* holofote: cone de luz + aura no chao */
@@ -8729,11 +8769,11 @@ static void textCF(float cx, float y, float sc, u64 c, const char *t, float maxw
 static void drawSetupScreen(void)
 {
     static const char *LBL[NSR] = { "ADVERSARIO", "DIFICULDADE", "TEMPO POR JOGADA", "MODO", "MESA",
-                                    "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO" };
+                                    "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO", "AMIGO NO TORNEIO" };
     static const char *STEPN[NSTEPS] = { "PARTIDA", "PERSONAGENS", "MESA E BOLAS", "BRANCA E GUIA" };
     static const u8 LC[NLEVELS][3] = { {90,230,110}, {245,215,70}, {240,80,70}, {200,110,255}, {80,220,255}, {255,150,30} };
     int v[NSR], n = setRows(v), i;
-    const float rh = (setStep == 0) ? 34.0f : 36.0f;             /* linhas com folga: o que sobra de tela fica livre (nada mais embaixo do painel na etapa 1) */
+    const float rh = (setStep == 0) ? (tourney ? (repHave ? 28.0f : 31.0f) : 34.0f) : 36.0f;             /* linhas com folga: o que sobra de tela fica livre (nada mais embaixo do painel na etapa 1) */
     float ry[NSR + 1], y2, acc = 0.0f;
     const char *hint;
     char buf[40];
@@ -8805,12 +8845,13 @@ static void drawSetupScreen(void)
             continue;
         }
         if (row == SR_CH0)      text(98, y, 0.5f, tc, oppSel ? "PERSONAGEM JOGADOR 1" : "SEU PERSONAGEM");
-        else if (row == SR_CH1) text(98, y, 0.5f, tc, oppSel ? "PERSONAGEM JOGADOR 2" : "PERSONAGEM DO BOT");
+        else if (row == SR_CH1) text(98, y, 0.5f, tc, (oppSel || (tourney && tDuo)) ? "PERSONAGEM JOGADOR 2" : "PERSONAGEM DO BOT");
         else if (row == SR_WB && oppSel) text(98, y, 0.5f, tc, "BOLA BRANCA (OS DOIS)");
         else if (row == SR_GD && oppSel) text(98, y, 0.5f, tc, "LINHA GUIA (OS DOIS)");
         else                    text(98, y, 0.5f, tc, LBL[row]);
         switch (row) {
         case SR_OPP:   strcpy(buf, duoSel ? (oppSel ? "< 2X2 AMIGOS >" : "< 2X2 VS BOT >") : (oppSel ? "< JOGADOR 2 >" : "< BOT >")); break;
+        case SR_TFR:   strcpy(buf, tDuo ? "< SIM >" : "< NAO >"); vc = tDuo ? COL(110,255,140) : COL(255,255,255); break;
         case SR_LVL:   sprintf(buf, "< %s >", LVL_NAME[botLevel]);
                        vc = COL(LC[botLevel][0], LC[botLevel][1], LC[botLevel][2]); break;
         case SR_TIME:  if (timeSel) sprintf(buf, "< %d SEGUNDOS >", TIME_SEC[timeSel]);
@@ -8893,6 +8934,8 @@ static void drawSetupScreen(void)
     else if (v[setSel] == SR_LVL)
         hint = botLevel == 0 ? "FACIL: ERRA MAIS A MIRA E A FORCA, PENSA DEVAGAR"
              : (botLevel == 1 ? "MEDIO: COMPORTAMENTO PADRAO DO BOT" : "DIFICIL: MIRA QUASE PERFEITA E RESPOSTA RAPIDA");
+    else if (v[setSel] == SR_TFR)
+        hint = tDuo ? "SEU AMIGO ENTRA NA CHAVE (CONTROLE 2). O SORTEIO DECIDE QUANDO VOCES SE ENFRENTAM" : "SO VOCE CONTRA 7 RIVAIS DO CONSOLE";
     else if (v[setSel] == SR_OPP)
         hint = oppSel ? "JOGADOR 2: DOIS JOGADORES NO MESMO CONSOLE" : "BOT: VOCE JOGA CONTRA O CONSOLE";
     else if (v[setSel] == SR_WB)
@@ -8937,6 +8980,7 @@ static void drawSetupScreen(void)
         text(500.0f - tw(0.3f, "LINHA GUIA") * 0.5f, by + 40, 0.3f, COL(175,185,195), "LINHA GUIA");
     } else {                                              /* etapa 1: so uma linha de resumo abaixo do painel (personagens ficam na etapa 2) */
         if (SOLO) textC(y2 + 22.0f, 0.4f, COL(255,215,70), training ? "TREINO LIVRE: SEM ADVERSARIO" : "MATA-MATA: PERDEU, ESTA FORA!");
+        else if (tourney) textC(y2 + 22.0f, 0.4f, COL(255,215,70), "MATA-MATA COM AMIGO: PERDEU, ESTA FORA!");
         else {
             char vs[64];
             sprintf(vs, "%s  VS  %s", pnames[0], oppSel ? pnames[1] : "BOT");
@@ -9120,65 +9164,103 @@ static void drawOptionsScreen(void)
 
 /* ---------- chaveamento do torneio ---------- */
 static float tCx(int c) { return 14.0f + c * 152.0f; }
-static float tCy(int c, int i) { return 71.0f + 43.0f * ((float)(i << c) + 0.5f * (float)((1 << c) - 1)); }
+static float tCy(int c, int i) { return 68.0f + 36.5f * ((float)(i << c) + 0.5f * (float)((1 << c) - 1)); }
+
+static void tLink(int c, int i, float th, u64 col)            /* caminho da caixa i da rodada c ate a proxima */
+{
+    float ya = tCy(c, i), ym = tCy(c + 1, i / 2), xr = tCx(c) + 124.0f, xm = xr + 14.0f, h = th * 0.5f;
+    float y1 = ya < ym ? ya : ym, y2 = ya < ym ? ym : ya;
+    rect(xr, ya - h, xm + h, ya + h, col);
+    rect(xm - h, y1 - h, xm + h, y2 + h, col);
+    rect(xm - h, ym - h, tCx(c + 1), ym + h, col);
+}
+
+static void tCartao(int pl)                                    /* lado do confronto: pl 0 = voce (esquerda), 1 = rival (direita) */
+{
+    int comp = pl ? tOpp : tSeat, id = tChar[comp];
+    float x1 = pl ? 366.0f : 40.0f, x2 = x1 + 234.0f, bx = pl ? x2 - 28.0f : x1 + 28.0f, tx = pl ? x1 + 90.0f : x2 - 90.0f;
+    cham(x1 - 2, 342, x2 + 2, 396, 7.0f, pl ? CA(230, 90, 90, 0x80) : CA(90, 160, 255, 0x80));
+    gradV(x1, 344, x2, 394, pl ? COL(96, 30, 40) : COL(26, 58, 110), COL(12, 14, 28));
+    drawChar(id, bx, 372.0f, 0.42f, 0, menuT, 0);
+    textCF(tx, 351.0f, 0.4f, pl ? COL(255, 255, 255) : COL(255, 240, 150), tName[comp], 160.0f);
+    if (THUM(comp)) textCF(tx, 374.0f, 0.26f, rarCol(CHAR_RAR[id]), CHAR_NAME[id], 160.0f);
+    else            textCF(tx, 374.0f, 0.26f, COL(150,160,180), "BOT", 160.0f);
+}
 
 static void drawBracketScreen(void)
 {
     static const char *CN[4] = { "QUARTAS", "SEMIFINAL", "FINAL", "CAMPEAO" };
-    char buf[96];
-    int c, i, n;
+    char buf[96], rl[96];
+    int c, i, n, pass;
     float pulse = 0.5f + 0.5f * sinf(menuT * 0.12f);
 
     uiTitle("TORNEIO");
-    for (c = 0; c < 4; c++)
-        text(tCx(c) + 62.0f - tw(0.26f, CN[c]) * 0.5f, 38, 0.26f, c == tRound && tRes <= 1 ? COL(255,240,150) : COL(140,150,168), CN[c]);
+    for (c = 0; c < 4; c++) {
+        int atual = (c == tRound && tRes <= 1);
+        if (atual) cham(tCx(c) + 8, 35, tCx(c) + 116, 50, 6.0f, CA(255, 205, 60, 0x50));
+        textCF(tCx(c) + 62.0f, 38, 0.26f, atual ? COL(255,240,150) : COL(140,150,168), CN[c], 108.0f);
+    }
 
-    for (c = 0; c < 3; c++)                                       /* ligacoes */
-        for (i = 0; i < (8 >> c) / 2; i++) {
-            float ya = tCy(c, 2 * i), yb = tCy(c, 2 * i + 1), ym = tCy(c + 1, i);
-            float xr = tCx(c) + 124.0f, xm = xr + 13.0f;
-            u64 lc = CA(120, 170, 150, 0x78);
-            line(xr, ya, xm, ya, lc); line(xr, yb, xm, yb, lc);
-            line(xm, ya, xm, yb, lc); line(xm, ym, tCx(c + 1), ym, lc);
-        }
+    for (pass = 0; pass < 3; pass++)                              /* ligacoes: apagadas, depois quem passou, depois o seu caminho */
+        for (c = 0; c < 3; c++)
+            for (i = 0; i < (8 >> c); i++) {
+                int comp = tSlot[c][i], won = comp >= 0 && tSlot[c + 1][i / 2] == comp;
+                int kind = won ? (THUM(comp) ? 2 : 1) : 0;
+                if (kind != pass) continue;
+                tLink(c, i, kind ? 3.0f : 1.5f, kind == 2 ? COL(255,205,60) : (kind == 1 ? COL(150,200,235) : COL(52,66,86)));
+            }
 
     for (c = 0; c < 4; c++) {                                     /* caixas */
         n = (c == 3) ? 1 : (8 >> c);
         for (i = 0; i < n; i++) {
-            int comp = tSlot[c][i], me = (comp == 0), lost = 0, now;
-            float x = tCx(c), y = tCy(c, i) - 17.0f;
+            int comp = tSlot[c][i], me = comp >= 0 && THUM(comp), lost = 0, now;
+            float x = tCx(c), y = tCy(c, i) - 15.0f;
             if (c < 3 && comp >= 0) { int nx = tSlot[c + 1][i / 2]; lost = (nx >= 0 && nx != comp); }
-            now = (c == tRound && tRes <= 1 && comp >= 0 && (me || comp == tOpp));
-            rect(x - 1, y - 1, x + 125, y + 35, me ? COL(255,215,70) : COL(70,84,100));
-            rect(x, y, x + 124, y + 34, me ? COL(58,46,10) : COL(10,18,30));
-            if (comp < 0) { text(x + 56, y + 6, 0.5f, COL(80,92,112), "?"); continue; }
-            drawChar(tChar[comp], x + 19, y + 19, 0.3f, 0, menuT, 0);
-            text(x + 40, y + 4, 0.3f, lost ? COL(105,110,122) : (me ? COL(255,240,150) : COL(220,228,240)), tName[comp]);
-            text(x + 40, y + 19, 0.22f, lost ? COL(90,96,108) : rarCol(CHAR_RAR[tChar[comp]]), CHAR_NAME[tChar[comp]]);   /* nome do personagem */
-            if (lost) rect(x, y, x + 124, y + 34, CA(0, 0, 0, 0x48));
-            if (now) frameR(x - 3, y - 3, x + 127, y + 37, 1.6f, me ? CA(255, 230, 90, 0x50 + (int)(0x30 * pulse)) : CA(255, 255, 255, 0x40));
+            now = (c == tRound && tRes <= 1 && comp >= 0 && (comp == tSeat || comp == tOpp));
+            if (now) cham(x - 4, y - 4, x + 128, y + 34, 7.0f, me ? CA(255, 220, 70, 0x30 + (int)(0x40 * pulse)) : CA(255, 100, 90, 0x30 + (int)(0x40 * pulse)));
+            cham(x - 1, y - 1, x + 125, y + 31, 5.0f, me ? COL(255,215,70) : COL(70,84,108));
+            if (me) gradV(x + 1, y + 1, x + 123, y + 29, COL(104,80,16), COL(48,36,8));
+            else    gradV(x + 1, y + 1, x + 123, y + 29, COL(30,44,70), COL(10,16,30));
+            if (comp < 0) { textCF(x + 62, y + 6, 0.5f, COL(80,92,112), "?", 40.0f); continue; }
+            rect(x + 1, y + 3, x + 4, y + 27, rarCol(CHAR_RAR[tChar[comp]]));          /* faixa da raridade */
+            drawChar(tChar[comp], x + 20, y + 17, 0.26f, 0, menuT, 0);
+            if (me) {                                                                 /* jogador: nome digitado e personagem */
+                textFit(x + 40, y + 3, 0.3f, lost ? COL(135,140,155) : (comp ? COL(120,235,255) : COL(255,240,150)), tName[comp], 82.0f);
+                textFit(x + 40, y + 18, 0.2f, lost ? COL(120,126,140) : rarCol(CHAR_RAR[tChar[comp]]), CHAR_NAME[tChar[comp]], 82.0f);
+            } else                                                                    /* rival: so o nome do personagem */
+                textFit(x + 40, y + 10, 0.28f, lost ? COL(135,140,155) : rarCol(CHAR_RAR[tChar[comp]]), tName[comp], 82.0f);
+            if (lost) {                                                               /* eliminado: apagado e riscado */
+                rect(x + 1, y + 1, x + 123, y + 29, CA(0, 0, 0, 0x28));
+                line(x + 8, y + 6, x + 32, y + 26, COL(225,70,70)); line(x + 32, y + 6, x + 8, y + 26, COL(225,70,70));
+                line(x + 9, y + 6, x + 33, y + 26, COL(225,70,70)); line(x + 33, y + 6, x + 9, y + 26, COL(225,70,70));
+            }
         }
     }
     if (tRes == 3) drawTrophy(tCx(3) + 62.0f, 126.0f, 0.7f, menuT);
+    else if (tSlot[3][0] < 0) drawTrophy(tCx(3) + 62.0f, 126.0f, 0.45f, 0);
 
-    if (tRes == 0)      sprintf(buf, "%s: %s X %s", tRound == 0 ? "QUARTAS" : (tRound == 1 ? "SEMI" : "FINAL"), pname(0), tName[tOpp]);
-    else if (tRes == 1) sprintf(buf, "VOCE AVANCOU! %s CONTRA %s", tRound == 0 ? "QUARTAS" : (tRound == 1 ? "SEMI" : "FINAL"), tName[tOpp]);
-    else if (tRes == 2) sprintf(buf, "VOCE FOI ELIMINADO! CAMPEAO: %s (%s)", tName[tChamp], CHAR_NAME[tChar[tChamp]]);
-    else                sprintf(buf, "PARABENS, %s! VOCE E O CAMPEAO!", pname(0));
-    textC(388, 0.38f, tRes == 2 ? COL(255,160,140) : COL(255,240,170), buf);
-    if (tRes <= 1) {
-        char rl[96];
+    if (tRes <= 1) {                                              /* cartaz do proximo confronto */
         static const int fk[2] = { 0, 5 };
         static const char *const fl[2] = { "JOGAR", "SAIR DO TORNEIO" };
-        sprintf(buf, "%s X %s   MESA: %s", CHAR_NAME[tChar[0]], CHAR_NAME[tChar[tOpp]], TABLES[tTable].name);
-        textC(402, 0.3f, COL(150,220,255), buf);                                                  /* personagens da partida */
+        tCartao(0); tCartao(1);
+        textCF(320.0f, 346.0f, 0.6f, COL(255,215,60), "VS", 80.0f);
+        textCF(320.0f, 377.0f, 0.22f, COL(150,220,255), TABLES[tTable].name, 84.0f);
+        if (timeSel) sprintf(buf, "TEMPO %dS", TIME_SEC[timeSel]);
+        else         sprintf(buf, "SEM TEMPO");
+        sprintf(rl, "%s | %s | %s | %s", GMN[gmode], tClassic ? "TACO PADRAO" : (tAbil ? "COM HABILIDADES" : "TACOS LIVRES"), buf, LVL_NAME[botLevel]);
+        if (tDuo && !THUM(tOpp)) sprintf(rl, "VEZ DE %s: USE O CONTROLE %d", tName[tSeat], tSeat + 1);
+        else if (tDuo && THUM(tOpp)) sprintf(rl, "CONFRONTO ENTRE AMIGOS!");
+        textC(403, 0.26f, COL(150,160,180), rl);
         uiFoot(2, fk, fl);
-        if (timeSel) sprintf(rl, "REGRAS: %s | %s | TEMPO %dS | %s", GMN[gmode], tClassic ? "TACO PADRAO" : (tAbil ? "COM HABILIDADES" : "TACOS LIVRES"), TIME_SEC[timeSel], LVL_NAME[botLevel]);
-        else         sprintf(rl, "REGRAS: %s | %s | SEM TEMPO | %s", GMN[gmode], tClassic ? "TACO PADRAO" : (tAbil ? "COM HABILIDADES" : "TACOS LIVRES"), LVL_NAME[botLevel]);
-        textC(413, 0.26f, COL(130,140,158), rl);
     } else {
         static const int fk[1] = { 0 };
         static const char *const fl[1] = { "VOLTAR AO MENU" };
+        if (tRes == 2) sprintf(buf, "%s! CAMPEAO: %s", tDuo ? "VOCES FORAM ELIMINADOS" : "VOCE FOI ELIMINADO", tName[tChamp]);
+        else           sprintf(buf, "PARABENS, %s! VOCE E O CAMPEAO!", tName[tChamp]);
+        cham(40, 342, 600, 396, 7.0f, CA(255, 205, 60, 0x60));
+        gradV(42, 344, 598, 394, COL(40,30,70), COL(12,14,28));
+        drawChar(tChar[tChamp], 72.0f, 372.0f, 0.42f, 0, menuT, 0);
+        textCF(340.0f, 361.0f, 0.4f, tRes == 2 ? COL(255,160,140) : COL(255,240,170), buf, 470.0f);
         uiFoot(1, fk, fl);
     }
 }
@@ -10001,7 +10083,7 @@ static void pauseInput(u32 pr)
     case PI_PLAYER:  if (pr & PAD_CROSS) pauseView = 2; break;
     case PI_CTRL:    if (pr & PAD_CROSS) pauseView = 1; break;
     case PI_RESTART: if (pr & PAD_CROSS) { paused = 0; rs += 7919 + menuT; vsBegin(mode); } break;
-    case PI_MENU:    if (pr & PAD_CROSS) { paused = 0; tourney = 0; menuInit(); state = S_MENU; } break;
+    case PI_MENU:    if (pr & PAD_CROSS) { paused = 0; if (tourney) tourneyExit(); menuInit(); state = S_MENU; } break;
     }
 }
 
@@ -10213,7 +10295,9 @@ static void tossDraw(void)
     }
     panel(90, 140, 550, toss == 2 ? 352.0f : 310.0f);
     if (duo) textCF(320.0f, 118.0f, 0.34f, COL(255,255,255), mode == 0 ? "TIME 1: JOGADOR 1+3   X   TIME 2: BOT 1+2" : "TIME 1: JOGADOR 1+3   X   TIME 2: JOGADOR 2+4", 450.0f);
-    textCF(320.0f, 156.0f, 0.42f, COL(255,215,60), T[toss - 1], 430.0f);
+    if (toss == 2 && tourney) sprintf(buf, "%s: CARA OU COROA?", pname(0));
+    else strcpy(buf, T[toss - 1]);
+    textCF(320.0f, 156.0f, 0.42f, COL(255,215,60), buf, 430.0f);
     if (toss > 2) { sprintf(buf, "%s GANHOU O SORTEIO - VEZ DE %s", pname(tWin), pname(tChooser())); textCF(320.0f, 188.0f, 0.3f, COL(150,220,255), buf, 430.0f); }
     if (toss == 2) {                                         /* as duas faces; a escolhida cresce, sobe e desce */
         static int moT;
@@ -11273,19 +11357,19 @@ int main(int argc, char *argv[])
             aaAdapt();
         }
         p0 = readpad(0);
-        p1 = (mode == 1 || state == S_MENU || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) ? readpad(1) : 0;
+        p1 = (mode == 1 || (tourney && tDuo) || state == S_MENU || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) ? readpad(1) : 0;
         if (state == S_MENU || state == S_OVER || state == S_VS || state == S_REPLAY || state == S_CREDITS || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP) in = p0 | p1;
         else if (mode == 1) in = p0 | p1;
-        else in = (cur == 0) ? p0 : 0;
+        else in = (cur == 0) ? ((tourney && tSeat) ? p1 : p0) : 0;
         if (paused || toss) in = p0 | p1;
         else if (state == S_AIM || state == S_ROLL || state == S_PLACE || state == S_TAKE || state == S_STRIKE)
-            in |= p0 & PAD_START;
+            in |= (p0 | ((tourney && tSeat) ? p1 : 0)) & PAD_START;
         {   /* ANALOGICO: o direcional continua valendo. Stick esquerdo = mira / mover a bola / menus; direito = efeito */
             int rd1 = (mode == 1 || state == S_MENU || state == S_OPTS || state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP);
             int all = paused || mode == 1 || state == S_MENU || state == S_OVER || state == S_CREDITS || state == S_OPTS ||
                       state == S_SETUP || state == S_NAME || state == S_PLAYER || state == S_BRACKET || state == S_SHOP;
             float jx = 0.0f, jy = 0.0f, kx = 0.0f, ky = 0.0f;
-            if (all || cur == 0) { jx = stX[0]; jy = stY[0]; kx = rsX[0]; ky = rsY[0]; }
+            if (all || cur == 0) { int k0 = (!all && tourney && tSeat) ? 1 : 0; jx = stX[k0]; jy = stY[k0]; kx = rsX[k0]; ky = rsY[k0]; }
             if (all && rd1) {
                 if (fabsf(stX[1]) + fabsf(stY[1]) > fabsf(jx) + fabsf(jy))   { jx = stX[1]; jy = stY[1]; }
                 if (fabsf(rsX[1]) + fabsf(rsY[1]) > fabsf(kx) + fabsf(ky)) { kx = rsX[1]; ky = rsY[1]; }
@@ -11352,7 +11436,7 @@ int main(int argc, char *argv[])
             if (pressed & (PAD_CROSS | PAD_START)) {
                 if (menuSel == 0) { training = 1; tourney = 0; oppSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* modo treino */
                 else if (menuSel == 1) { training = 0; tourney = 0; state = S_SETUP; setSel = 0; setStep = 0; }
-                else if (menuSel == 2) { training = 0; tourney = 1; oppSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* torneio */
+                else if (menuSel == 2) { training = 0; tourney = 1; oppSel = 0; duoSel = 0; state = S_SETUP; setSel = 0; setStep = 0; }   /* torneio */
                 else if (menuSel == 3) { state = S_PLAYER; plSel = musicCur() > 0 ? musicCur() : 0; }
                 else if (menuSel == 4) shopOpen();
                 else if (menuSel == 6) { csEd = 1; csEdLin = 0; }
