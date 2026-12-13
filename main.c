@@ -149,6 +149,19 @@ static int ilSel, ilOpen, ilTgt, hatBall, hatOwner = -1, trocaT;
 static float trocaAX, trocaAY, trocaBX, trocaBY;
 static const int IL_KIND[3] = { AB_TROCA, AB_CARTOLA, AB_CORINGA };
 static const char *IL_NAME[3] = { "TROCA", "CARTOLA", "CORINGA" };
+/* SINUCA RUN (roguelike): corrida de partidas MINI contra BOTs cada vez mais fortes. 3 vidas; depois de cada vitoria voce escolhe 1 de 3 cartas
+   que ficam ate o fim da corrida. O taco vem das cartas (o SELECT fica bloqueado). Entrada: QUADRADO no menu inicial */
+enum { RC_VIDA, RC_GORDA, RC_RECARGA, RC_GIZ, RC_MOEDAS, RC_T_IL, RC_T_CON, RC_T_POL, RC_T_COV, RC_T_CHA, RC_T_GAT, RC_T_MAG, NRC };
+static const char *RC_NAME[NRC] = { "VIDA EXTRA", "CACAPAS GORDAS", "RECARGA RAPIDA", "GIZ ETERNO", "MOEDAS EM DOBRO",
+                                    "TACO ILUSIONISTA", "TACO CONSTRUTOR", "TACO POLICIAL", "TACO COVEIRO", "TACO CHAPOLIN", "TACO GATO", "TACO MAGO" };
+static const char *RC_D1[NRC] = { "GANHA 1 VIDA", "AS CACAPAS FICAM 20%", "SEUS PODERES RECARREGAM", "O GIZ NUNCA ACABA", "AS MOEDAS DA CORRIDA",
+                                  "TROCA, CARTOLA E CORINGA", "PAREDE E ENTULHO", "ALGEMAS E SIRENE", "ENTERRO, COVA E", "CORNETA, CHIQUITOLINA", "NOVA VIDA: NAO PERDE A VEZ", "MALDICAO: A PROXIMA TACADA" };
+static const char *RC_D2[NRC] = { "(MAXIMO 5)", "MAIORES NAS SUAS TACADAS", "1 TACADA MAIS RAPIDO", "NAS SUAS TACADAS", "VALEM O DOBRO NO FIM",
+                                  "(SUBSTITUI O TACO)", "(SUBSTITUI O TACO)", "(SUBSTITUI O TACO)", "RESSUSCITAR (SUBSTITUI)", "E MARRETA BIONICA", "E A FALTA E PERDOADA", "DELE PODE FALHAR" };
+static const int RC_CUE[NRC] = { 0, 0, 0, 0, 0, 34, 33, 31, 30, 17, 29, 28 };
+static int runOn, runLives, runWin, runCards, runCue, runPick, runSel, runDead, runPrize, runBest, runOffer[3];
+static int runSaveGm, runSaveLvl, runSaveTab, runSaveOpp, runSaved;
+#define runHas(c) (runOn && (runCards & (1 << (c))))
 static float blkX[BLK_MAX], blkY[BLK_MAX];
 static const int CN_KIND[2] = { AB_PAREDE, AB_ENTULHO };
 static const char *CN_NAME[2] = { "PAREDE", "ENTULHO" };
@@ -2237,7 +2250,7 @@ static int eightBestPocket(void) /* cacapa mais alinhada com a linha branca -> 8
     }
     return best;
 }
-static int curCue(void) { return botMaster() ? botCue : ((isBot() || onlyClassic) ? 0 : cueSel[cur]); }
+static int curCue(void) { return botMaster() ? botCue : (runOn && cur == 0 ? runCue : ((isBot() || onlyClassic) ? 0 : cueSel[cur])); }   /* SINUCA RUN: o taco do jogador vem das cartas */
 static int curAb(void) { return (botMaster() || (abilOn && !isBot() && !onlyClassic)) ? CUE_AB[curCue()] : AB_NONE; }   /* SO TACO PADRAO: todos usam o taco CLASSICO */
 /* VAMPIRO: barra de sangue. Cada tacada que encacapa uma bola sua enche 1/3; se errar, a barra seca.
    Com 3 bolas seguidas a barra enche e a 4a tacada vira SEDE DE SANGUE (mais forte e a bola alvo curva para a cacapa) */
@@ -2857,6 +2870,7 @@ static void shoot(float p)
             abilKind = IL_KIND[ilSel];
             sprintf(tb, "ILUSIONISTA USOU: %s!", IL_NAME[ilSel]); setmsg(tb);
         }
+        if (runHas(RC_RECARGA) && cur == 0 && abilCD[cur] > 1) abilCD[cur]--;      /* SINUCA RUN: RECARGA RAPIDA */
         if (abilKind == AB_MARRETA) {                     /* CHAPOLIN: vira o poder escolhido */
             char tb[64];
             abilKind = CH_KIND[chSel];
@@ -2893,6 +2907,10 @@ static void shoot(float p)
         default: break;
         }
     }
+    if (runOn && cur == 0) {                          /* SINUCA RUN: cartas passivas */
+        if (runHas(RC_GORDA) && pockMul < 1.2f) pockMul = 1.2f;
+        if (runHas(RC_GIZ)) chalk[0] = 1.0f;
+    }
     abilArm = 0; graveOpen = 0; copOpen = 0; chOpen = 0; conOpen = 0; ilOpen = 0; grinchPend = 0;                        /* GRINCH: usando ou nao, o proximo poder e sorteado de novo */
     if (jumpArm && !isBot()) {                        /* pulo: a branca sobe e passa por cima das outras bolas */
         b[0].vz = (150.0f + 90.0f * p) * cueJumpMul(hitCue);
@@ -2905,6 +2923,7 @@ static void shoot(float p)
 /* menu de tacos (SELECT) */
 static void openCueMenu(void)
 {
+    if (runOn) { setmsg("SINUCA RUN: O TACO VEM DAS CARTAS"); return; }
     if (onlyClassic) { setmsg("SO TACO PADRAO NESTA PARTIDA"); return; }
     cueMenuSel = cueSel[cur]; cueRet = state; charging = 0; state = S_CUES;
 }
@@ -3594,10 +3613,45 @@ static void seqConta(void)                      /* sequencia de bolas do jogador
     if (seqNow > stats[ST_SEQ]) stats[ST_SEQ] = seqNow;
 }
 
+/* SINUCA RUN: fim de cada partida (vitoria: sorteia 3 cartas; derrota: perde 1 vida; sem vidas: fim da corrida e premio) */
+static void runBuildOffer(void)
+{
+    int pool[NRC], n = 0, k, i, j;
+    for (k = 0; k < NRC; k++) {
+        if (k == RC_VIDA) { if (runLives < 5) pool[n++] = k; }
+        else if (k < RC_T_IL) { if (!(runCards & (1 << k))) pool[n++] = k; }
+        else if (RC_CUE[k] != runCue) pool[n++] = k;
+    }
+    for (i = 0; i < 3; i++) {
+        if (n <= 0) { runOffer[i] = RC_VIDA; continue; }
+        j = (int)(rnd() % (unsigned int)n); runOffer[i] = pool[j]; pool[j] = pool[--n];
+    }
+}
+static void runTake(int k)
+{
+    if (k == RC_VIDA) { if (runLives < 5) runLives++; }
+    else if (k < RC_T_IL) runCards |= 1 << k;
+    else runCue = RC_CUE[k];
+}
+static void runMatchEnd(int w)
+{
+    runPick = 0; runDead = 0; runPrize = 0; runSel = 0;
+    if (w == 0) { runWin++; if (runWin > runBest) runBest = runWin; runBuildOffer(); runPick = 1; }
+    else {
+        runLives--;
+        if (runLives <= 0) {
+            runDead = 1;
+            runPrize = runWin * 30 * (runHas(RC_MOEDAS) ? 2 : 1);
+            shCoins += runPrize; if (shCoins > 999999) shCoins = 999999;   /* o shopAward grava logo depois */
+        }
+    }
+}
+
 /* moedas no fim da partida */
 static void shopAward(int w)
 {
     int e;
+    if (runOn && mode == 0) runMatchEnd(w);
     if (tourney && tSeat) { shLastEarn = 0; return; }
     if (mode == 0) {
         if (w == 0) e = prizeWin();
@@ -8488,6 +8542,50 @@ static void drawOverScreen(void)
     if (tt < 30.0f) rect(0, 0, 640, 448, CA(255, 255, 255, (int)(0x50 * (1.0f - ent))));   /* flash de entrada */
 }
 
+/* SINUCA RUN: tela depois de cada partida (escolha de carta, perdeu uma vida ou fim da corrida) */
+static void runCenter(float y, float sc, u64 c, const char *t) { text(320.0f - tw(sc, t) * 0.5f, y, sc, c, t); }
+static void drawRunOverlay(void)
+{
+    char buf[96];
+    int i;
+    if (overT <= 75) return;
+    rect(0, 0, 640, 448, COL(14, 10, 34));
+    runCenter(26.0f, 0.8f, COL(255, 215, 60), "SINUCA RUN");
+    sprintf(buf, "VITORIAS: %d    VIDAS: %d    RECORDE: %d", runWin, runLives > 0 ? runLives : 0, runBest);
+    runCenter(66.0f, 0.38f, COL(210, 220, 240), buf);
+    if (runPick) {
+        runCenter(94.0f, 0.5f, COL(255, 245, 190), "ESCOLHA UMA CARTA");
+        for (i = 0; i < 3; i++) {
+            float x1 = 30.0f + i * 200.0f, x2 = x1 + 180.0f, y1 = 130.0f, y2 = 300.0f, cx = (x1 + x2) * 0.5f;
+            int k = runOffer[i], sel = (runSel == i);
+            panel(x1, sel ? y1 - 8.0f : y1, x2, sel ? y2 + 8.0f : y2);
+            if (sel) cham(x1 - 3, y1 - 11, x2 + 3, y2 + 11, 6.0f, CA(255, 225, 90, 0x30 + (int)(0x20 * sinf(overT * 0.15f))));
+            text(cx - tw(0.34f, RC_NAME[k]) * 0.5f, y1 + 26.0f, 0.34f, sel ? COL(255, 235, 110) : COL(220, 225, 240), RC_NAME[k]);
+            text(cx - tw(0.27f, RC_D1[k]) * 0.5f, y1 + 78.0f, 0.27f, COL(190, 205, 225), RC_D1[k]);
+            text(cx - tw(0.27f, RC_D2[k]) * 0.5f, y1 + 96.0f, 0.27f, COL(190, 205, 225), RC_D2[k]);
+        }
+        runCenter(330.0f, 0.3f, COL(150, 225, 170), RC_CUE[runOffer[runSel]] > 0 ? "TACOS TROCAM O TACO ATUAL. PASSIVAS FICAM ATE O FIM" : "CARTAS PASSIVAS FICAM ATE O FIM DA CORRIDA");
+        runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "ESQUERDA/DIREITA ESCOLHE   X CONFIRMA");
+    } else if (runDead) {
+        runCenter(110.0f, 0.7f, COL(255, 150, 130), "FIM DA CORRIDA");
+        sprintf(buf, "VOCE VENCEU %d PARTIDA(S)", runWin);
+        runCenter(170.0f, 0.46f, COL(255, 245, 190), buf);
+        sprintf(buf, "PREMIO: +%d MOEDAS%s", runPrize, runHas(RC_MOEDAS) ? " (EM DOBRO)" : "");
+        runCenter(206.0f, 0.46f, COL(255, 215, 70), buf);
+        if (runWin >= runBest && runWin > 0) runCenter(242.0f, 0.4f, COL(150, 255, 170), "NOVO RECORDE DA SESSAO!");
+        runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "X: VOLTAR AO MENU");
+    } else {
+        runCenter(110.0f, 0.6f, COL(255, 190, 170), "O BOT VENCEU");
+        sprintf(buf, "VOCE PERDEU UMA VIDA. RESTAM %d", runLives);
+        runCenter(170.0f, 0.44f, COL(255, 245, 190), buf);
+        runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "X: PROXIMA PARTIDA   START: DESISTIR");
+    }
+    buf[0] = 0;
+    for (i = RC_GORDA; i < RC_T_IL; i++) if (runCards & (1 << i)) { if (buf[0]) strcat(buf, " - "); strcat(buf, RC_NAME[i]); }
+    if (runCue > 0) { if (buf[0]) strcat(buf, " - "); strcat(buf, CUES[runCue].name); }
+    if (buf[0]) runCenter(356.0f, 0.27f, COL(170, 180, 205), buf);
+}
+
 /* ---------- configuracao da partida e nome do jogador 2 ---------- */
 enum { SR_OPP, SR_LVL, SR_TIME, SR_MODE, SR_TABLE, SR_BALLS, SR_C0, SR_C1, SR_CH0, SR_CH1, SR_WB, SR_GD, SR_GO, SR_NEXT, SR_ABIL, SR_TAUTO, SR_RPL, SR_CLS, SR_TFR, SR_TSZ, NSR };
 #define SOLO ((tourney && !tDuo) || training)          /* so um jogador escolhe personagem (torneio e treino) */
@@ -8808,6 +8906,34 @@ static void startMatch(void)
     if (tableAuto && CHAR_TAB[charSel[0]] >= 0) tableSel = CHAR_TAB[charSel[0]];
     if (tourney) { tourneyBegin(); return; }
     vsBegin(oppSel);
+}
+
+/* SINUCA RUN: proxima partida da corrida (MINI, adversario e mesa sorteados, BOT mais forte a cada vitoria) */
+static void runNext(void)
+{
+    int c, tries = 0;
+    rs += 7919 + menuT; seqNow = 0;
+    training = 0; tourney = 0; oppSel = 0; duoSel = 0;
+    gmode = GM_MINI; botLevel = runWin < NLEVELS - 1 ? runWin : NLEVELS - 1;
+    do { c = (int)(rnd() % NCHARS); } while ((c == CH_MEU || c == charSel[0]) && ++tries < 60);
+    charSel[1] = c; charRand[1] = 0;
+    tableSel = (int)(rnd() % NTABLES);
+    wbSel[1] = wbSel[0];
+    setSkins(0);
+    abilOn = 1; onlyClassic = 0;
+    runPick = 0; runDead = 0;
+    vsBegin(0);
+}
+static void runStart(void)
+{
+    runSaveGm = gmode; runSaveLvl = botLevel; runSaveTab = tableSel; runSaveOpp = charSel[1]; runSaved = 1;
+    runOn = 1; runLives = 3; runWin = 0; runCards = 0; runCue = 0; runPick = 0; runDead = 0; runPrize = 0; runSel = 0;
+    runNext();
+}
+static void runLeave(void)                            /* volta ao menu: devolve as escolhas da tela de configuracao */
+{
+    if (runSaved) { gmode = runSaveGm; botLevel = runSaveLvl; tableSel = runSaveTab; charSel[1] = runSaveOpp; runSaved = 0; }
+    runOn = 0;
 }
 
 static void nameOpen(int who)              /* abre o teclado na tela para o nome de um jogador */
@@ -10474,6 +10600,7 @@ static void drawMenuScreen(void)
         rect(36, 392, 604, 393, CA(80, 110, 100, 0x50));
         text(36, 400, 0.28f, COL(215,225,235), "CRIADOR: " GAME_AUTHOR);
         textCF(320.0f, 366.0f, 0.3f, COL(150,225,170), "TRIANGULO: ESTATISTICAS E CONQUISTAS", 500.0f);
+        textCF(320.0f, 378.0f, 0.3f, COL(255,200,120), "QUADRADO: SINUCA RUN (CORRIDA ROGUELIKE)", 500.0f);
         sprintf(buf, "VERSAO %s", GAME_VERSION);
         text(604.0f - tw(0.28f, buf), 400, 0.28f, COL(215,225,235), buf);
         uiFoot(2, fk, fl);
@@ -10490,7 +10617,7 @@ static int pauseRows(int *v)
     int n = 0, k;
     for (k = 0; k < NPI; k++) {
         if (k == PI_WB0 || k == PI_WB1) continue;
-        if (tourney && k == PI_RESTART) continue;           /* torneio: nao da para reiniciar a partida */            /* cor da bola branca: so no menu Configurar partida */
+        if ((tourney || runOn) && k == PI_RESTART) continue;           /* torneio: nao da para reiniciar a partida */            /* cor da bola branca: so no menu Configurar partida */
         if (mode == 1 || k != PI_GD1) v[n++] = k;
     }
     return n;
@@ -11240,6 +11367,7 @@ static void drawScene(void)
     if (state == S_VS) { drawVsScreen(); return; }
     if (state == S_OVER) {
         drawOverScreen();
+        if (runOn) drawRunOverlay();
         if (musicToast()) {
             char tb[80];
             snprintf(tb, sizeof tb, "MUSICA: %s", musicToast());
@@ -11967,10 +12095,12 @@ int main(int argc, char *argv[])
                                            state == S_TAKE || state == S_STRIKE)) pauseOpen();
         else switch (state) {
         case S_MENU:
+            if (runOn) runLeave();
             if (csEd) { edInput(pressed); break; }
             if (pScr == 1) { if (pressed & (PAD_CIRCLE | PAD_TRIANGLE)) pScr = 0; break; }
             prCheck();
             if (pressed & PAD_TRIANGLE) { pScr = 1; break; }
+            if (pressed & PAD_SQUARE) { runStart(); break; }                 /* SINUCA RUN */
             if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 6) % 7];
             if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 7];
             if (pressed & (PAD_CROSS | PAD_START)) {
@@ -12230,6 +12360,18 @@ int main(int argc, char *argv[])
             break;
 
         case S_OVER:
+            if (runOn) {                                   /* SINUCA RUN */
+                if (overT > 75) {
+                    if (runPick) {
+                        if (pressed & PAD_LEFT)  runSel = (runSel + 2) % 3;
+                        if (pressed & PAD_RIGHT) runSel = (runSel + 1) % 3;
+                        if (pressed & PAD_CROSS) { runTake(runOffer[runSel]); runNext(); }
+                    } else if (pressed & PAD_CROSS) {
+                        if (runDead) { runLeave(); menuInit(); state = S_MENU; } else runNext();
+                    } else if ((pressed & PAD_START) && !runDead) { runLeave(); menuInit(); state = S_MENU; }
+                }
+                break;
+            }
             if (tourney) { if (pressed & (PAD_CROSS | PAD_START)) tourneyAfter(); }
             else if (pressed & PAD_CROSS) { rs += 7919 + menuT; vsBegin(mode); }
             else if (pressed & PAD_START) { menuInit(); state = S_MENU; }

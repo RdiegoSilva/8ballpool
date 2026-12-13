@@ -5,6 +5,17 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Modo SINUCA RUN (novo, roguelike)
+Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: QUADRADO no menu inicial** (a dica aparece embaixo dos cartoes).
+- **Corrida**: 3 vidas. Cada partida e **MINI** contra o BOT, com adversario e mesa sorteados. O nivel do BOT sobe a cada vitoria (Facil na 1a, ate o ultimo nivel na 6a em diante). Perdeu a partida = perde 1 vida; sem vidas = fim da corrida
+- **Cartas**: depois de cada vitoria, escolha 1 de 3 (esquerda/direita e X). As passivas ficam ate o fim da corrida: **CACAPAS GORDAS** (+20% nas suas tacadas), **RECARGA RAPIDA** (poderes recarregam 1 tacada mais rapido), **GIZ ETERNO**, **MOEDAS EM DOBRO**. **VIDA EXTRA** da 1 vida (maximo 5). As cartas de **TACO** (Ilusionista, Construtor, Policial, Coveiro, Chapolin, Gato, Mago) trocam o seu taco e, com ele, os poderes
+- **Regras da corrida**: o taco vem so das cartas (o SELECT fica bloqueado) e nao da para reiniciar a partida na pausa. Desistir pela pausa ou por START na tela de resultado nao da premio
+- **Premio**: no fim da corrida voce ganha **30 moedas por vitoria** (em dobro com a carta), alem das moedas normais de cada partida. O **recorde fica so na sessao** (nao e salvo no memory card, para nao mudar o formato do perfil.sav)
+- Fica em `runStart()`, `runNext()`, `runMatchEnd()` (chamada de `shopAward()`), `runBuildOffer()`, `runTake()` e `drawRunOverlay()` no `main.c`. Cartas em `RC_*`; ganchos em `curCue()`, `openCueMenu()` e `startStrike()`
+- Ao sair da corrida (`runLeave()`), o modo de jogo, o nivel do BOT, a mesa e o personagem 2 da tela de configuracao voltam ao que estavam
+- Ainda nao tem chefes (ideia: a cada 3 vitorias, uma regra de mesa maluca)
+- **Nao foi compilado nem testado no PS2**
+
 ## Personagem ILUSIONISTA e Construtor so contra o adversario (novo)
 **ILUSIONISTA** (lendario): novo personagem na escolha de personagem, com o taco **VARA MAGICA**. Na mira, **O** abre o seletor e passa **TROCA > CARTOLA > CORINGA > fechar** (a recarga e de `AB_COOL` tacadas, igual aos outros personagens, e vale para os tres poderes).
 - **TROCA**: a branca troca de lugar com uma bola **sua** e voce mira de la, na mesma tacada. **QUADRADO** escolhe a bola (comeca na sua bola mais longe da branca) e **X teleporta** (nao atira; depois, X de novo carrega a forca). Mesa aberta: qualquer bola, menos a 8. Nao vale em bola presa (algemas/corneta). Fica em `trocaDo()`, `ilCand()`, `ilNext()`, `ilBest()`
