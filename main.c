@@ -10077,6 +10077,106 @@ static void tossInput(u32 pr)
     }
     tSel = 0;
 }
+/* ---------- MOEDA do CARA OU COROA: ouro com espessura, serrilha, aro de contas e relevo ----------
+   k = largura da face (1 = de frente, perto de 0 = de lado), usada no giro. R = raio na tela */
+static void moFill(float cx, float cy, float k, float R, const float *p, int n, u64 c)   /* poligono em leque a partir de (0,0) */
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        int j = (i + 1) % n;
+        tri(cx, cy, cx + p[2*i] * R * k, cy + p[2*i+1] * R, cx + p[2*j] * R * k, cy + p[2*j+1] * R, c);
+    }
+}
+
+static void moCabeca(float cx, float cy, float k, float R, u64 c)     /* CARA: perfil olhando para a esquerda */
+{
+    static const float P[] = {
+         0.02f,-0.60f, -0.20f,-0.55f, -0.33f,-0.41f, -0.36f,-0.23f, -0.34f,-0.15f, -0.49f, 0.06f,
+        -0.36f, 0.10f, -0.39f, 0.17f, -0.32f, 0.21f, -0.36f, 0.27f, -0.29f, 0.39f, -0.13f, 0.41f,
+        -0.12f, 0.55f, -0.18f, 0.68f,  0.36f, 0.68f,  0.21f, 0.50f,  0.24f, 0.33f,  0.39f, 0.10f,
+         0.42f,-0.19f,  0.30f,-0.47f };
+    moFill(cx, cy, k, R, P, (int)(sizeof(P) / sizeof(P[0]) / 2), c);
+}
+
+static void moCoroa(float cx, float cy, float k, float R, u64 c)      /* COROA: faixa, tres pontas altas e duas baixas */
+{
+#define MX(v) (cx + (v) * R * k)
+#define MY(v) (cy + (v) * R)
+    static const float TX[5] = { -0.56f, -0.30f, 0.0f, 0.30f, 0.56f };
+    static const float TY[5] = { -0.28f, -0.20f, -0.50f, -0.20f, -0.28f };
+    int i;
+    quad(MX(-0.46f), MY(0.08f), MX(0.46f), MY(0.08f), MX(0.44f), MY(0.24f), MX(-0.44f), MY(0.24f), c);
+    for (i = 0; i < 5; i++) {
+        float bx = -0.46f + 0.23f * i;                       /* base da ponta */
+        tri(MX(bx - 0.15f < -0.46f ? -0.46f : bx - 0.15f), MY(0.09f), MX(TX[i]), MY(TY[i]),
+            MX(bx + 0.15f > 0.46f ? 0.46f : bx + 0.15f), MY(0.09f), c);
+        ell(MX(TX[i]), MY(TY[i]), 0.075f * R * k, 0.075f * R, c);
+    }
+    quad(MX(-0.46f), MY(0.30f), MX(0.46f), MY(0.30f), MX(0.46f), MY(0.42f), MX(-0.46f), MY(0.42f), c);
+#undef MX
+#undef MY
+}
+
+static void moEstrela(float x, float y, float r, u64 c)               /* brilho de 4 pontas */
+{
+    float w = r * 0.22f;
+    quad(x, y - r, x + w, y, x, y + r, x - w, y, c);
+    quad(x - r, y, x, y - w, x + r, y, x, y + w, c);
+}
+
+/* face: 0 = CARA, 1 = COROA. edge = deslocamento da borda (espessura) em pixels */
+static void moDraw(float cx, float cy, float R, float k, float edge, int face)
+{
+    int i, nb = R > 40.0f ? 32 : 20;
+    float o = R * 0.028f;                                   /* deslocamento do relevo */
+    if (k < 0.06f) k = 0.06f;
+    for (i = 6; i >= 1; i--)                                 /* espessura: fatias da borda */
+        ell(cx + edge * i / 6.0f, cy + R * 0.07f * i / 6.0f, R * k, R, (i & 1) ? COL(150, 98, 18) : COL(176, 118, 24));
+    for (i = -7; i <= 7; i++) {                              /* serrilha na lateral visivel */
+        float yy = i / 8.0f, xx = sqrtf(1.0f - yy * yy) * R * k * (edge < 0.0f ? -1.0f : 1.0f);
+        line(cx + xx, cy + yy * R, cx + xx + edge, cy + yy * R + R * 0.07f, COL(100, 62, 8));
+    }
+    ell(cx, cy, R * k, R, COL(255, 222, 110));               /* aro claro */
+    ell(cx + o * k, cy + o, R * 0.955f * k, R * 0.955f, COL(196, 140, 32));
+    ell(cx, cy, R * 0.93f * k, R * 0.93f, COL(240, 188, 52));
+    ell(cx, cy, R * 0.74f * k, R * 0.74f, COL(186, 132, 28));              /* degrau para o campo central */
+    ell(cx + o * k, cy + o, R * 0.71f * k, R * 0.71f, COL(232, 180, 48));
+    for (i = 0; i < nb; i++) {                               /* aro de contas */
+        float a = i * 6.2831853f / nb, bx = cx + cosf(a) * R * 0.835f * k, by = cy + sinf(a) * R * 0.835f, rr = R * 0.038f;
+        ell(bx + o * 0.5f * k, by + o * 0.5f, rr * k, rr, COL(160, 108, 20));
+        ell(bx, by, rr * k, rr, COL(255, 232, 140));
+    }
+    if (face == 0) {
+        moCabeca(cx + o * k, cy + o, k, R, COL(150, 100, 16));
+        moCabeca(cx - o * k, cy - o, k, R, COL(255, 240, 170));
+        moCabeca(cx, cy, k, R, COL(255, 208, 76));
+        ell(cx - 0.21f * R * k, cy - 0.15f * R, 0.045f * R * k, 0.030f * R, COL(130, 84, 12));       /* olho */
+        line(cx - 0.29f * R * k, cy - 0.23f * R, cx - 0.14f * R * k, cy - 0.22f * R, COL(150, 100, 16));
+        ell(cx + 0.14f * R * k, cy + 0.02f * R, 0.070f * R * k, 0.095f * R, COL(176, 122, 24));      /* orelha */
+        ell(cx + 0.13f * R * k, cy + 0.02f * R, 0.038f * R * k, 0.058f * R, COL(255, 222, 112));
+        for (i = 0; i < 7; i++) {                            /* coroa de louros: folhas separadas em pares */
+            float a = -2.45f + i * 0.45f, lx = 0.04f + cosf(a) * 0.38f, ly = -0.17f + sinf(a) * 0.38f;
+            float tx = -sinf(a), ty = cosf(a), nx = cosf(a), ny = sinf(a), s;
+            for (s = -1.0f; s <= 1.0f; s += 2.0f) {
+                float ex = lx + tx * 0.13f + nx * s * 0.085f, ey = ly + ty * 0.13f + ny * s * 0.085f;   /* ponta da folha */
+                float mx = (lx + ex) * 0.5f, my = (ly + ey) * 0.5f, dx = (ey - ly) * 0.24f, dy = (lx - ex) * 0.24f;
+                quad(cx + lx * R * k, cy + ly * R, cx + (mx + dx) * R * k, cy + (my + dy) * R,
+                     cx + ex * R * k, cy + ey * R, cx + (mx - dx) * R * k, cy + (my - dy) * R, COL(150, 100, 14));
+            }
+        }
+    } else {
+        moCoroa(cx + o * k, cy + o, k, R, COL(150, 100, 16));
+        moCoroa(cx - o * k, cy - o, k, R, COL(255, 240, 170));
+        moCoroa(cx, cy, k, R, COL(255, 208, 76));
+        ell(cx, cy + 0.16f * R, 0.075f * R * k, 0.060f * R, COL(200, 36, 52));                       /* joias */
+        ell(cx - 0.27f * R * k, cy + 0.16f * R, 0.050f * R * k, 0.045f * R, COL(40, 100, 220));
+        ell(cx + 0.27f * R * k, cy + 0.16f * R, 0.050f * R * k, 0.045f * R, COL(40, 100, 220));
+        ell(cx - 0.02f * R * k, cy + 0.14f * R, 0.022f * R * k, 0.018f * R, COL(255, 190, 200));
+    }
+    ell(cx - 0.40f * R * k, cy - 0.48f * R, 0.24f * R * k, 0.12f * R, CA(255, 255, 255, 0x30));     /* reflexo */
+    ell(cx - 0.45f * R * k, cy - 0.52f * R, 0.09f * R * k, 0.05f * R, CA(255, 255, 255, 0x60));
+}
+
 static void tossDraw(void)
 {
     static const char *const T[5] = { "FORMATO DA PARTIDA", "JOGADOR 1: CARA OU COROA?", "O QUE VOCE QUER ESCOLHER?", "DE QUE LADO SAI?", "QUAL GRUPO DE BOLAS?" };
@@ -10085,32 +10185,55 @@ static void tossDraw(void)
     int i;
     if (tAnim > 0) {
         int face = tWin == 0 ? tFirst : 1 - tFirst, f = face;
-        float u = tAnim < 90 ? tAnim / 90.0f : 1.0f, y = 250.0f - 120.0f * sinf(u * 3.14159f);
-        float c = tAnim < 90 ? cosf(u * 3.14159f * 12.0f) : 1.0f, rx = 46.0f * fabsf(c) + 2.0f;
+        float u = tAnim < 90 ? tAnim / 90.0f : 1.0f, hop = sinf(u * 3.14159f);
+        float a = u * 3.14159f * 12.0f, c = tAnim < 90 ? cosf(a) : 1.0f;
+        float y = 244.0f - 95.0f * hop, R = 58.0f + 6.0f * hop, edge = tAnim < 90 ? 10.0f * sinf(a) : 0.0f;
+        if (tAnim >= 90 && tAnim < 110) y -= 14.0f * sinf((tAnim - 90) * 3.14159f / 20.0f);    /* quique ao cair */
         if (c < 0.0f) f = 1 - face;
-        panel(90, 80, 550, 360);
-        ell(320.0f, 305.0f, 46.0f - (250.0f - y) * 0.2f, 7.0f, CA(0, 0, 0, 0x40));
-        ell(320.0f, y + 4.0f, rx, 46.0f, COL(150, 100, 20));
-        ell(320.0f, y, rx, 46.0f, COL(255, 205, 60));
-        ell(320.0f, y, rx * 0.78f, 36.0f, f ? COL(200, 150, 40) : COL(255, 232, 130));
-        if (rx > 24.0f) textCF(320.0f, y - 10.0f, 0.5f, COL(90, 55, 5), f ? "COROA" : "CARA", rx * 1.5f);
+        panel(90, 80, 550, 368);
+        if (tAnim >= 90) {                                   /* raios de luz atras da moeda */
+            for (i = 0; i < 12; i++) {
+                float ra = i * 0.5235988f + (tAnim - 90) * 0.008f;
+                tri(320.0f, 244.0f, 320.0f + cosf(ra - 0.10f) * 108.0f, 244.0f + sinf(ra - 0.10f) * 108.0f,
+                    320.0f + cosf(ra + 0.10f) * 108.0f, 244.0f + sinf(ra + 0.10f) * 108.0f, CA(255, 215, 90, 0x14));
+            }
+        }
+        ell(320.0f, 310.0f, 52.0f - 24.0f * hop, 7.0f - 3.0f * hop, CA(0, 0, 0, 0x48));
+        moDraw(320.0f, y, R, fabsf(c), edge, f);
         if (tAnim >= 90) {
+            static const float SP[6][2] = { {-92,-34}, {86,-50}, {-70,42}, {96,26}, {-118,8}, {60,-72} };
+            for (i = 0; i < 6; i++) {
+                float tw1 = 0.5f + 0.5f * sinf(tAnim * 0.16f + i * 1.9f);
+                moEstrela(320.0f + SP[i][0], 244.0f + SP[i][1], 3.0f + 7.0f * tw1, CA(255, 245, 190, 0x70));
+            }
             sprintf(buf, "DEU %s! %s GANHOU", face ? "COROA" : "CARA", pname(tWin));
-            textCF(320.0f, 325.0f, 0.42f, COL(255,255,255), buf, 430.0f);
+            textCF(320.0f, 336.0f, 0.42f, COL(255,255,255), buf, 430.0f);
         }
         return;
     }
-    panel(90, 140, 550, 310);
+    panel(90, 140, 550, toss == 2 ? 352.0f : 310.0f);
     if (duo) textCF(320.0f, 118.0f, 0.34f, COL(255,255,255), mode == 0 ? "TIME 1: JOGADOR 1+3   X   TIME 2: BOT 1+2" : "TIME 1: JOGADOR 1+3   X   TIME 2: JOGADOR 2+4", 450.0f);
     textCF(320.0f, 156.0f, 0.42f, COL(255,215,60), T[toss - 1], 430.0f);
     if (toss > 2) { sprintf(buf, "%s GANHOU O SORTEIO - VEZ DE %s", pname(tWin), pname(tChooser())); textCF(320.0f, 188.0f, 0.3f, COL(150,220,255), buf, 430.0f); }
+    if (toss == 2) {                                         /* as duas faces; a escolhida cresce, sobe e desce */
+        static int moT;
+        moT++;
+        for (i = 0; i < 2; i++) {
+            int sel = tSel == i;
+            float x = 215.0f + i * 210.0f, y = 222.0f + (sel ? 2.5f * sinf(moT * 0.09f) : 0.0f);
+            if (sel) ell(x, 222.0f, 41.0f, 41.0f, CA(255, 215, 90, 0x30));
+            moDraw(x, y, sel ? 34.0f : 28.0f, 1.0f, 0.0f, i);
+            if (!sel) ell(x, y, 29.0f, 29.0f, CA(20, 10, 40, 0x38));
+        }
+    }
     for (i = 0; i < 2; i++) {
+        float by = toss == 2 ? 266.0f : 220.0f;
         const char *o = O[toss - 1][i];
         if (toss == 5) o = gmode == GM_PARIMPAR ? (i ? "IMPARES" : "PARES") : (gmode == GM_BR ? (i ? "COR 2" : "COR 1") : (i ? "LISTRADAS" : "LISAS"));
-        cham(120.0f + i * 210.0f, 220, 310.0f + i * 210.0f, 262, 6.0f, tSel == i ? COL(160,110,20) : COL(40,36,70));
-        textCF(215.0f + i * 210.0f, 232.0f, 0.38f, COL(255,255,255), o, 170.0f);
+        cham(120.0f + i * 210.0f, by, 310.0f + i * 210.0f, by + 42.0f, 6.0f, tSel == i ? COL(160,110,20) : COL(40,36,70));
+        textCF(215.0f + i * 210.0f, by + 12.0f, 0.38f, COL(255,255,255), o, 170.0f);
     }
-    textCF(320.0f, 282.0f, 0.28f, COL(190,200,215), "ESQUERDA / DIREITA E X", 430.0f);
+    textCF(320.0f, toss == 2 ? 324.0f : 282.0f, 0.28f, COL(190,200,215), "ESQUERDA / DIREITA E X", 430.0f);
 }
 
 static void drawPause(void)
