@@ -3548,6 +3548,25 @@ static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
 typedef struct { u32 magic; int coins; int own[SH_CATS]; int eq[SH_CATS]; u32 pad; u32 sum; } ShopSave;
 static ShopSave shBuf __attribute__((aligned(64)));
 static int shLoaded, shSaveFail;
+static u64 CA(int r, int gg, int bb, int a);                          /* definida mais abaixo */
+static float tw(float s, const char *t);
+static int saveIconT, saveIconErr;                    /* icone de "salvando no memory card" (frames restantes / deu erro) */
+static void saveMark(int ok) { saveIconT = 150; saveIconErr = !ok; }
+static void saveIconDraw(void)                        /* canto superior direito: cartao verde = salvo, vermelho = erro */
+{
+    int a;
+    u64 c, d;
+    if (saveIconT <= 0) return;
+    saveIconT--;
+    a = saveIconT > 40 ? 0x80 : saveIconT * 0x80 / 40;
+    c = saveIconErr ? CA(255, 90, 90, a) : CA(120, 235, 150, a);
+    d = CA(8, 14, 26, a);
+    rect(590.0f, 4.0f, 634.0f, 44.0f, CA(0, 0, 0, a * 3 / 4));
+    rect(604.0f, 8.0f, 620.0f, 28.0f, c);
+    rect(614.0f, 8.0f, 620.0f, 14.0f, d);
+    rect(607.0f, 21.0f, 609.0f, 27.0f, d); rect(611.0f, 21.0f, 613.0f, 27.0f, d); rect(615.0f, 21.0f, 617.0f, 27.0f, d);
+    text(612.0f - tw(0.2f, saveIconErr ? "ERRO" : "SALVO") * 0.5f, 31.0f, 0.2f, c, saveIconErr ? "ERRO" : "SALVO");
+}
 static u32 shSum(const ShopSave *sv)
 {
     const u8 *q = (const u8 *)sv; u32 h = 2166136261u; unsigned k;
@@ -3632,9 +3651,11 @@ static void prSave(void)
     mkdir("mc0:8BALLREIS", 0777);
     fd = open(PR_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd >= 0) {
-        if (write(fd, &prBuf, sizeof(prBuf)) == (int)sizeof(prBuf)) prLoaded = 1;
+        int okw = (write(fd, &prBuf, sizeof(prBuf)) == (int)sizeof(prBuf));
+        if (okw) prLoaded = 1;
         close(fd);
-    }
+        saveMark(okw);
+    } else saveMark(0);
 #endif
     prFill(&prLast);
 }
@@ -3657,11 +3678,12 @@ static void shopSave(void)
     shBuf.sum = shSum(&shBuf);
     mkdir("mc0:8BALLREIS", 0777);                              /* se ja existe, so devolve erro (ignorado) */
     fd = open(SH_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd < 0) { shSaveFail = 1; return; }
+    if (fd < 0) { shSaveFail = 1; saveMark(0); return; }
     r = (int)write(fd, &shBuf, sizeof(shBuf));
     close(fd);
     shSaveFail = (r != (int)sizeof(shBuf));
     if (!shSaveFail) shLoaded = 1;
+    saveMark(!shSaveFail);
 #endif
 }
 
@@ -3700,7 +3722,7 @@ static void seqConta(void)                      /* sequencia de bolas do jogador
    Os jogos do jogador sao partidas MINI de verdade contra o BOT; os outros sao sorteados pela forca de cada time. Placar = bolas encacapadas (3 x 0..2).
    Save separado em mc0:8BALLREIS/liga.sav (nao mexe no perfil nem na loja) */
 #define LG_N 21
-#define LG_MAGIC 0x4C494732u
+#define LG_MAGIC 0x4C494733u
 typedef struct {
     u32 magic;
     int season, fmt, me, round, done, prize;
@@ -3709,7 +3731,9 @@ typedef struct {
     int div[LG_N], div2[LG_N];                        /* divisao de cada time nesta temporada (0 = SERIE A, 1 = SERIE B) e na proxima */
     int cupPh, cupOpp, cupPrize;                      /* copas: fase (1/2 Libertadores semi/final, 3/4 Sul-Americana, 5 Mundial, 6 fim), adversario do jogador, moedas ganhas */
     int libT[4], suT[4], libF[2], suF[2], libCh, suCh, mundOpp, mundRes;   /* classificados, finalistas, campeoes; mundRes: 0 = nao jogado, 1 = campeao da Libertadores venceu, 2 = perdeu */
-    int titles[3];                                    /* titulos do jogador: Libertadores, Sul-Americana, Mundial (somam entre temporadas) */
+    int titles[6];                                    /* titulos do jogador (somam entre temporadas): Libertadores, Sul-Americana, Mundial, Copa Nacional, Serie A, Serie B */
+    int hist[8][6];                                   /* historico das ultimas 8 temporadas: temporada (0 = vazio), serie, posicao, campeao da serie, mascara de titulos, serie seguinte */
+    int natStarted, natN, natB[8], natOpp, natCh, natPrize;   /* COPA NACIONAL (mata-mata de 8 no meio da temporada): chaveamento atual, adversario do jogador, campeao */
     u32 sum;
 } LgSave;
 static LgSave lg __attribute__((aligned(64)));
@@ -3717,7 +3741,7 @@ static int lgOn, lgShow, lgScr, lgSel, lgHave, lgNewFmt;
 static int lgSaveGm, lgSaveLvl, lgSaveTab, lgSaveOpp, lgSaveMe, lgSaveRnd0, lgSaveRnd1, lgSaved, lgSaveTime;
 static int lgCupMatch;                                           /* a partida em andamento e de copa (pos-temporada) */
 static int lgDiff, lgTime, lgPrepSel, lgMode = 2;                 /* pre-jogo da liga: dificuldade (0 = AUTOMATICA, 1..NLEVELS), tempo por jogada, linha selecionada */
-enum { LS_HUB, LS_NEW, LS_TABLE, LS_ROUND, LS_TOP, LS_END, LS_PREP };
+enum { LS_HUB, LS_NEW, LS_TABLE, LS_ROUND, LS_TOP, LS_END, LS_PREP, LS_HIST };
 static int turnSecs(void) { return timeSel ? TIME_SEC[timeSel] : (tourney ? 15 : 0); }   /* segundos por jogada; mata-mata (oitavas, quartas, semi, final): padrao 15 s */
 static const unsigned char LG_RATE[LG_N] = { 45, 70, 58, 74, 52, 60, 66, 78, 62, 48, 40, 82, 50, 86, 64, 80, 56, 68, 55, 72, 84 };   /* forca base de cada personagem (0..100) */
 static int ligaTeams(int d, int *t)                   /* times da divisao d, em ordem de indice; devolve quantos */
@@ -3741,9 +3765,10 @@ static void ligaSave(void)
     lg.magic = LG_MAGIC; lg.sum = lgSum(&lg);
     mkdir("mc0:8BALLREIS", 0777);
     fd = open("mc0:8BALLREIS/liga.sav", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd < 0) return;
-    r = (int)write(fd, &lg, sizeof(lg)); (void)r;
+    if (fd < 0) { saveMark(0); return; }
+    r = (int)write(fd, &lg, sizeof(lg));
     close(fd);
+    saveMark(r == (int)sizeof(lg));
 #endif
 }
 static int ligaLoad(void)
@@ -3763,10 +3788,10 @@ static int ligaLoad(void)
 /* ---------- SALVAR / CARREGAR: 5 slots (mc0:8BALLREIS/slot1.sav .. slot5.sav) ----------
    Cada slot guarda uma copia de todo o progresso: moedas e itens da loja, personagem criado, opcoes, estatisticas e a liga. */
 #define NSLOT 5
-#define SLOT_MAGIC 0x534C5432u
-typedef struct { u32 magic; int coins; int own[SH_CATS]; int eq[SH_CATS]; Prof prof; int hasLiga; LgSave liga; u32 sum; } SlotSave;
+#define SLOT_MAGIC 0x534C5433u
+typedef struct { u32 magic; int coins; int own[SH_CATS]; int eq[SH_CATS]; Prof prof; int hasLiga; LgSave liga; int seq; u32 sum; } SlotSave;
 static SlotSave slBuf __attribute__((aligned(64)));
-static int slOk[NSLOT], slCoins[NSLOT], slWins[NSLOT], slHasLg[NSLOT], slSeason[NSLOT], slRound[NSLOT], slFmt[NSLOT];
+static int slOk[NSLOT], slCoins[NSLOT], slWins[NSLOT], slHasLg[NSLOT], slSeason[NSLOT], slRound[NSLOT], slFmt[NSLOT], slSeq[NSLOT], slMe[NSLOT], slDiv[NSLOT];
 static u32 slSum(const SlotSave *v)
 {
     const u8 *q = (const u8 *)v; u32 h = 2166136261u; unsigned k;
@@ -3792,11 +3817,13 @@ static void slotRefresh(void)                         /* atualiza o resumo dos 5
 {
     int i;
     for (i = 0; i < NSLOT; i++) {
-        slOk[i] = 0; slCoins[i] = slWins[i] = slHasLg[i] = slSeason[i] = slRound[i] = slFmt[i] = 0;
+        slOk[i] = 0; slCoins[i] = slWins[i] = slHasLg[i] = slSeason[i] = slRound[i] = slFmt[i] = slSeq[i] = slDiv[i] = 0; slMe[i] = -1;
 #if USE_MEMCARD
         if (slRead(i)) {
             slOk[i] = 1; slCoins[i] = slBuf.coins; slWins[i] = slBuf.prof.st[ST_VIT];
             slHasLg[i] = slBuf.hasLiga; slSeason[i] = slBuf.liga.season; slRound[i] = slBuf.liga.round; slFmt[i] = slBuf.liga.fmt;
+            slSeq[i] = slBuf.seq;
+            if (slBuf.hasLiga && slBuf.liga.me >= 0 && slBuf.liga.me < LG_N) { slMe[i] = slBuf.liga.me; slDiv[i] = slBuf.liga.div[slBuf.liga.me]; }
         }
 #endif
     }
@@ -3804,9 +3831,11 @@ static void slotRefresh(void)                         /* atualiza o resumo dos 5
 static int slotSave(int i)                            /* 1 = gravou */
 {
 #if USE_MEMCARD
-    char p[40]; int fd, r, k;
+    char p[40]; int fd, r, k, mx = 0;
+    slotRefresh();                                    /* descobre o numero de salvamento mais recente */
+    for (k = 0; k < NSLOT; k++) if (slOk[k] && slSeq[k] > mx) mx = slSeq[k];
     memset(&slBuf, 0, sizeof(slBuf));
-    slBuf.magic = SLOT_MAGIC; slBuf.coins = shCoins;
+    slBuf.magic = SLOT_MAGIC; slBuf.coins = shCoins; slBuf.seq = mx + 1;
     for (k = 0; k < SH_CATS; k++) { slBuf.own[k] = shOwn[k]; slBuf.eq[k] = shEq[k]; }
     prFill(&slBuf.prof);
     fd = open("mc0:8BALLREIS/liga.sav", O_RDONLY);    /* a liga atual (o arquivo e regravado a cada rodada) */
@@ -3823,6 +3852,7 @@ static int slotSave(int i)                            /* 1 = gravou */
     if (fd < 0) return 0;
     r = (int)write(fd, &slBuf, sizeof(slBuf));
     close(fd);
+    saveMark(r == (int)sizeof(slBuf));
     return r == (int)sizeof(slBuf);
 #else
     (void)i; return 0;
@@ -3866,8 +3896,8 @@ static int slotLoad(int i)                            /* 1 = carregou */
 }
 static void ligaNew(int fmt)
 {
-    int sn = lg.season + 1, i, j, fresh = (!lgHave || lg.season <= 0), tit[3], dv[LG_N];
-    memcpy(tit, lg.titles, sizeof(tit));
+    int sn = lg.season + 1, i, j, fresh = (!lgHave || lg.season <= 0), tit[6], dv[LG_N], hs[8][6];
+    memcpy(tit, lg.titles, sizeof(tit)); memcpy(hs, lg.hist, sizeof(hs));
     memcpy(dv, (!fresh && lg.done) ? lg.div2 : lg.div, sizeof(dv));      /* temporada encerrada: vale quem subiu e quem caiu */
     memset(&lg, 0, sizeof(lg));
     lg.season = sn; lg.fmt = fmt ? 1 : 0; lg.me = (charSel[0] >= 0 && charSel[0] < LG_N) ? charSel[0] : 0;
@@ -3880,9 +3910,10 @@ static void ligaNew(int fmt)
             for (i = 0; i < LG_N; i++) if (lg.div[i] == 1 && (best < 0 || lg.rate[i] > lg.rate[best])) best = i;
             lg.div[best] = 0;
         }
-    } else { memcpy(lg.div, dv, sizeof(dv)); memcpy(lg.titles, tit, sizeof(tit)); }
+    } else { memcpy(lg.div, dv, sizeof(dv)); memcpy(lg.titles, tit, sizeof(tit)); memcpy(lg.hist, hs, sizeof(hs)); }
     memcpy(lg.div2, lg.div, sizeof(lg.div2));
     lg.cupPh = 0; lg.cupOpp = -1; lg.libCh = lg.suCh = lg.mundOpp = -1;
+    lg.natCh = -1; lg.natOpp = -1;
     lg.lastRound = -1;
     lgHave = 1;
     ligaSave();
@@ -3936,6 +3967,18 @@ static void ligaRoundBegin(void)
     lg.lastN = 0; lg.lastRound = lg.round;
     ligaPairs(lg.div[lg.me], lg.round, pa, pb, &bye);
     lg.lastBye = bye;
+}
+static void histSync(void)                            /* grava/atualiza a linha da temporada atual no historico */
+{
+    int ord[LG_N], n, pos, d = lg.div[lg.me], i = (lg.season - 1) & 7, mask = 0;
+    n = ligaOrder(ord); pos = ligaPos(lg.me);
+    if (lg.libCh == lg.me) mask |= 1;
+    if (lg.suCh == lg.me) mask |= 2;
+    if (lg.mundRes == 1 && lg.libCh == lg.me) mask |= 4;
+    if (lg.natCh == lg.me) mask |= 8;
+    if (pos == 1) mask |= d ? 32 : 16;
+    lg.hist[i][0] = lg.season; lg.hist[i][1] = d; lg.hist[i][2] = pos; lg.hist[i][3] = n > 0 ? ord[0] : 0;
+    lg.hist[i][4] = mask; lg.hist[i][5] = lg.div2[lg.me];
 }
 static int cupPend(void) { return lg.done && lg.cupPh >= 1 && lg.cupPh <= 5 && lg.cupOpp >= 0; }   /* o jogador tem jogo de copa pela frente */
 static int cupIn(const int *a, int n, int v) { int i; for (i = 0; i < n; i++) if (a[i] == v) return 1; return 0; }
@@ -4007,6 +4050,53 @@ static void cupMatchEnd(int w)                        /* fim de um jogo de copa 
     if (pr > 0) { shCoins += pr; if (shCoins > 999999) shCoins = 999999; lg.cupPrize += pr; shopSave(); }
     lg.cupOpp = -1;
     cupAuto();
+    histSync();
+    ligaSave();
+}
+/* ---- COPA NACIONAL: 8 times (o seu + 7 sorteados das duas series), quartas / semi / final, jogada de uma vez no meio da temporada ---- */
+static int natPend(void) { return !lg.done && lg.natStarted && lg.natN >= 2 && lg.natOpp >= 0; }
+static void natAdvance(const int *w)                  /* w[0..natN/2-1] = vencedores dos jogos desta fase */
+{
+    int k, h = lg.natN / 2;
+    for (k = 0; k < h; k++) lg.natB[k] = w[k];
+    lg.natN = h;
+    if (h == 1) { lg.natCh = lg.natB[0]; if (lg.natCh == lg.me) lg.titles[3]++; }
+}
+static void natAuto(void)                             /* simula as fases em que o jogador nao joga; para na fase dele */
+{
+    int guard;
+    for (guard = 0; guard < 4 && lg.natN >= 2; guard++) {
+        int k, pi = -1, w[4];
+        for (k = 0; k < lg.natN; k++) if (lg.natB[k] == lg.me) pi = k;
+        if (pi >= 0) { lg.natOpp = lg.natB[pi ^ 1]; return; }
+        for (k = 0; k < lg.natN / 2; k++) w[k] = cupWin(lg.natB[2 * k], lg.natB[2 * k + 1]);
+        natAdvance(w);
+    }
+    lg.natOpp = -1;
+}
+static void natStart(void)
+{
+    int k, j, t, n = 0, pool[LG_N];
+    lg.natStarted = 1;
+    for (k = 0; k < LG_N; k++) if (k != lg.me) pool[n++] = k;
+    for (k = 0; k < 7; k++) { j = k + (int)(rnd() % (unsigned)(n - k)); t = pool[k]; pool[k] = pool[j]; pool[j] = t; }
+    lg.natB[0] = lg.me;
+    for (k = 0; k < 7; k++) lg.natB[k + 1] = pool[k];
+    for (k = 7; k > 0; k--) { j = (int)(rnd() % (unsigned)(k + 1)); t = lg.natB[k]; lg.natB[k] = lg.natB[j]; lg.natB[j] = t; }
+    lg.natN = 8; lg.natCh = -1; lg.natOpp = -1; lg.natPrize = 0;
+    natAuto();
+}
+static void natMatchEnd(int w)                        /* fim de um jogo da Copa Nacional: w = 0 se o jogador venceu */
+{
+    int win = (w == 0), k, pi = -1, h = lg.natN / 2, ww[4], pr, n0 = lg.natN;
+    for (k = 0; k < lg.natN; k++) if (lg.natB[k] == lg.me) pi = k;
+    if (pi < 0 || h < 1) return;
+    for (k = 0; k < h; k++) ww[k] = (k == pi / 2) ? (win ? lg.me : lg.natOpp) : cupWin(lg.natB[2 * k], lg.natB[2 * k + 1]);
+    pr = win ? (n0 == 2 ? 800 : 0) : (n0 == 8 ? 100 : (n0 == 4 ? 200 : 400));
+    natAdvance(ww);
+    if (pr > 0) { shCoins += pr; if (shCoins > 999999) shCoins = 999999; lg.natPrize += pr; shopSave(); }
+    lg.natOpp = -1;
+    natAuto();
     ligaSave();
 }
 static void ligaSimRound(int d, int r, int skipMe)    /* sorteia os jogos da rodada r da divisao d (pela forca dos times) */
@@ -4036,10 +4126,12 @@ static void ligaSeasonEnd(void)                       /* fim da temporada: premi
     n = ligaOrderDiv(1, ord);
     for (i = 0; i < 3 && i < n; i++) lg.div2[ord[i]] = 0;                                                   /* os 3 primeiros da SERIE B sobem */
     lg.prize = pr; lg.done = 1;
+    if (pos == 1) lg.titles[d ? 5 : 4]++;
     shCoins += pr; if (shCoins > 999999) shCoins = 999999;
     shopSave();
     lg.cupPh = 1; lg.cupOpp = -1; lg.libCh = lg.suCh = lg.mundOpp = -1; lg.mundRes = 0; lg.cupPrize = 0;
     cupAuto();
+    histSync();
 }
 static void ligaFinishRound(int skipMe)               /* sorteia os outros jogos da rodada (das duas series) e avanca; na ultima rodada fecha a temporada */
 {
@@ -4050,14 +4142,15 @@ static void ligaFinishRound(int skipMe)               /* sorteia os outros jogos
     if (lg.round >= lgRounds() && !lg.done) {
         for (rr = lg.round; rr < ligaDivRounds(od); rr++) ligaSimRound(od, rr, 0);    /* a outra serie termina junto */
         ligaSeasonEnd();
-    }
+    } else if (!lg.natStarted && lg.round >= lgRounds() / 2) natStart();      /* meio da temporada: Copa Nacional */
     ligaSave();
 }
 static void ligaMatchEnd(int w)                       /* fim de uma partida da liga: w = 0 se o jogador venceu */
 {
     int opp = charSel[1], lo = 1 - w, left, lp;
     if (!lgHave || opp < 0 || opp >= LG_N) return;
-    if (lg.done) { if (cupPend()) cupMatchEnd(w); return; }
+    if (lgCupMatch) { if (lg.done) { if (cupPend()) cupMatchEnd(w); } else if (natPend()) natMatchEnd(w); return; }
+    if (lg.done) return;
     left = (grp[lo] >= 0) ? countGroup(grp[lo]) : 1;      /* bolas que ainda faltavam ao perdedor */
     if (left < 0) left = 0;
     if (left > 3) left = 3;
@@ -9599,6 +9692,7 @@ static int ligaNextOpp(void)                          /* adversario da proxima r
 {
     int pa[11], pb[11], bye, n, k;
     if (lg.done) return cupPend() ? lg.cupOpp : -1;
+    if (natPend()) return lg.natOpp;
     n = ligaPairs(lg.div[lg.me], lg.round, pa, pb, &bye);
     for (k = 0; k < n; k++) { if (pa[k] == lg.me) return pb[k]; if (pb[k] == lg.me) return pa[k]; }
     return -1;
@@ -9606,8 +9700,8 @@ static int ligaNextOpp(void)                          /* adversario da proxima r
 static void ligaPlay(void)                            /* joga a rodada: partida MINI contra o BOT (ou folga: so sorteia os jogos) */
 {
     int opp;
-    if (!lg.done) ligaRoundBegin();
-    lgCupMatch = lg.done;
+    lgCupMatch = lg.done || natPend();
+    if (!lgCupMatch) ligaRoundBegin();
     opp = ligaNextOpp();
     if (opp < 0 && lg.done) return;
     if (opp < 0) { ligaFinishRound(0); lgScr = LS_ROUND; lgSel = 0; return; }
@@ -9615,7 +9709,7 @@ static void ligaPlay(void)                            /* joga a rodada: partida 
     training = 0; tourney = 0; oppSel = 0; duoSel = 0;
     gmode = lgMode; botLevel = lgDiff ? lgDiff - 1 : ligaOppLevel(opp);
     if (lg.done && lg.cupPh == 5 && !lgDiff && botLevel < NLEVELS - 1) botLevel++;      /* Mundial: adversario um nivel acima */
-    timeSel = lgTime ? lgTime : (lg.done ? 1 : 0);                                      /* copas (mata-mata): padrao 15 s */
+    timeSel = lgTime ? lgTime : (lgCupMatch ? 1 : 0);                                      /* copas (mata-mata): padrao 15 s */
     charSel[0] = lg.me; charSel[1] = opp; charRand[0] = charRand[1] = 0;
     tableSel = (int)(rnd() % NTABLES);
     wbSel[1] = wbSel[0];
@@ -9639,14 +9733,15 @@ static void ligaInput(unsigned int pressed)
         else if (pressed & PAD_CIRCLE) { if (lgHave) lgScr = LS_HUB; else { ligaLeave(); menuInit(); state = S_MENU; } }
         return;
     case LS_HUB:
-        if (pressed & (PAD_LEFT | PAD_UP))    lgSel = (lgSel + 5) % 6;
-        if (pressed & (PAD_RIGHT | PAD_DOWN)) lgSel = (lgSel + 1) % 6;
+        if (pressed & (PAD_LEFT | PAD_UP))    lgSel = (lgSel + 6) % 7;
+        if (pressed & (PAD_RIGHT | PAD_DOWN)) lgSel = (lgSel + 1) % 7;
         if (pressed & PAD_CROSS) {
             if (lgSel == 0) { if (lg.done && !cupPend()) lgScr = LS_END; else if (ligaNextOpp() < 0) ligaPlay(); else { lgScr = LS_PREP; lgPrepSel = 3; } }
             else if (lgSel == 1) lgScr = LS_TABLE;
             else if (lgSel == 2) lgScr = LS_ROUND;
             else if (lgSel == 3) lgScr = LS_TOP;
-            else if (lgSel == 4) { lgNewFmt = lg.fmt; lgScr = LS_NEW; }
+            else if (lgSel == 4) lgScr = LS_HIST;
+            else if (lgSel == 5) { lgNewFmt = lg.fmt; lgScr = LS_NEW; }
             else { ligaLeave(); menuInit(); state = S_MENU; }
         } else if (pressed & (PAD_CIRCLE | PAD_START)) { ligaLeave(); menuInit(); state = S_MENU; }
         return;
@@ -9677,6 +9772,7 @@ static const char *cupTitle(void)                     /* ex.: LIBERTADORES - SEM
 {
     static char cb[48];
     int ph = lg.cupPh;
+    if (!lg.done) { sprintf(cb, "COPA NACIONAL - %s", lg.natN == 8 ? "QUARTAS" : (lg.natN == 4 ? "SEMIFINAL" : "FINAL")); return cb; }
     sprintf(cb, "%s - %s", ph <= 2 ? "LIBERTADORES" : (ph <= 4 ? "SUL-AMERICANA" : "MUNDIAL"), (ph == 1 || ph == 3) ? "SEMIFINAL" : "FINAL");
     return cb;
 }
@@ -9708,12 +9804,12 @@ static void drawLigaOverlay(void)
     runCenter(48.0f, 0.32f, COL(210, 235, 215), buf);
     nT = ligaOrder(ord);
     if (lgScr == LS_HUB) {
-        static const char *HI[6] = { "JOGAR RODADA", "TABELA", "RESULTADOS", "ARTILHEIROS", "NOVA TEMPORADA", "SAIR" };
+        static const char *HI[7] = { "JOGAR RODADA", "TABELA", "RESULTADOS", "ARTILHEIROS", "TROFEUS E HISTORICO", "NOVA TEMPORADA", "SAIR" };
         int opp = ligaNextOpp();
-        const char *h0 = lg.done ? (cupPend() ? "JOGAR COPA" : "VER RESULTADO FINAL") : (opp < 0 ? "SORTEAR RODADA (FOLGA)" : HI[0]);
+        const char *h0 = lg.done ? (cupPend() ? "JOGAR COPA" : "VER RESULTADO FINAL") : (natPend() ? "JOGAR COPA NACIONAL" : (opp < 0 ? "SORTEAR RODADA (FOLGA)" : HI[0]));
         sprintf(buf, "SEU TIME: %s    POSICAO: %d    PONTOS: %d", CHAR_NAME[lg.me], ligaPos(lg.me), lg.pts[lg.me]);
         runCenter(70.0f, 0.34f, COL(255, 215, 70), buf);
-        if (cupPend()) {
+        if (cupPend() || natPend()) {
             sprintf(buf, "%s: %s x %s", cupTitle(), CHAR_NAME[lg.me], CHAR_NAME[opp]);
             runCenter(90.0f, 0.28f, COL(255, 225, 90), buf);
         } else if (lg.done) runCenter(90.0f, 0.3f, COL(150, 255, 170), "TEMPORADA ENCERRADA");
@@ -9722,9 +9818,9 @@ static void drawLigaOverlay(void)
             sprintf(buf, "PROXIMO JOGO: %s x %s  (%s, ESTILO %s)", CHAR_NAME[lg.me], CHAR_NAME[opp], LVL_NAME[lgDiff ? lgDiff - 1 : ligaOppLevel(opp)], STY_NAME[CHAR_STY[opp]]);
             runCenter(90.0f, 0.28f, COL(200, 225, 205), buf);
         }
-        for (i = 0; i < 6; i++) {
-            runBoxDraw(170.0f, 120.0f + i * 40.0f, 470.0f, 148.0f + i * 40.0f, lgSel == i);
-            text(320.0f - tw(0.34f, i == 0 ? h0 : HI[i]) * 0.5f, 128.0f + i * 40.0f, 0.34f, lgSel == i ? COL(255, 235, 110) : COL(225, 235, 228), i == 0 ? h0 : HI[i]);
+        for (i = 0; i < 7; i++) {
+            runBoxDraw(170.0f, 112.0f + i * 40.0f * 0.85f, 470.0f, 138.0f + i * 40.0f * 0.85f, lgSel == i);
+            text(320.0f - tw(0.34f, i == 0 ? h0 : HI[i]) * 0.5f, 118.0f + i * 40.0f * 0.85f, 0.34f, lgSel == i ? COL(255, 235, 110) : COL(225, 235, 228), i == 0 ? h0 : HI[i]);
         }
         runCenter(400.0f, 0.32f, COL(200, 215, 205), "CIMA/BAIXO ESCOLHE   X CONFIRMA   O SAI");
     } else if (lgScr == LS_TABLE) {
@@ -9756,10 +9852,51 @@ static void drawLigaOverlay(void)
         text(430.0f, 140.0f, 0.2f, COL(150, 175, 160), "BP BOLAS PRO");
         text(430.0f, 152.0f, 0.2f, COL(150, 175, 160), "SB SALDO DE BOLAS");
         runCenter(400.0f, 0.32f, COL(200, 215, 205), "X OU O VOLTA");
+    } else if (lgScr == LS_HIST) {
+        static const char *TN[6] = { "LIBERT.", "SUL-AM.", "MUNDIAL", "C.NACIONAL", "SERIE A", "SERIE B" };
+        int k, shown = 0, sn;
+        runCenter(54.0f, 0.4f, COL(255, 245, 190), "SALA DE TROFEUS");
+        for (k = 0; k < 6; k++) {
+            float cx = 80.0f + k * 96.0f, y = 80.0f;
+            u64 c = lg.titles[k] > 0 ? (k == 0 ? COL(255, 215, 70) : (k == 1 ? COL(120, 170, 255) : (k == 2 ? COL(255, 150, 60) : (k == 3 ? COL(150, 230, 150) : (k == 4 ? COL(255, 255, 255) : COL(210, 170, 120)))))) : COL(60, 72, 66);
+            rect(cx - 10, y, cx + 10, y + 12, c);  rect(cx - 6, y + 12, cx + 6, y + 16, c);  rect(cx - 2, y + 16, cx + 2, y + 22, c);  rect(cx - 9, y + 22, cx + 9, y + 26, c);
+            rect(cx - 15, y + 2, cx - 10, y + 4, c); rect(cx - 15, y + 2, cx - 13, y + 9, c); rect(cx - 15, y + 8, cx - 10, y + 10, c);
+            rect(cx + 10, y + 2, cx + 15, y + 4, c); rect(cx + 13, y + 2, cx + 15, y + 9, c); rect(cx + 10, y + 8, cx + 15, y + 10, c);
+            text(cx - tw(0.2f, TN[k]) * 0.5f, y + 32.0f, 0.2f, COL(190, 205, 195), TN[k]);
+            sprintf(buf, "x%d", lg.titles[k]);
+            text(cx - tw(0.3f, buf) * 0.5f, y + 44.0f, 0.3f, lg.titles[k] > 0 ? COL(255, 235, 110) : COL(110, 125, 118), buf);
+        }
+        runCenter(146.0f, 0.3f, COL(150, 255, 170), "HISTORICO DE TEMPORADAS");
+        text(40.0f, 168.0f, 0.22f, COL(150, 175, 160), "TEMP");  text(100.0f, 168.0f, 0.22f, COL(150, 175, 160), "SERIE");
+        text(180.0f, 168.0f, 0.22f, COL(150, 175, 160), "LUGAR"); text(260.0f, 168.0f, 0.22f, COL(150, 175, 160), "CAMPEAO DA SERIE");
+        text(450.0f, 168.0f, 0.22f, COL(150, 175, 160), "SEUS TITULOS");
+        for (sn = lg.season; sn >= 1 && shown < 8; sn--) {
+            int e = (sn - 1) & 7;
+            char tg[40];
+            float y = 186.0f + shown * 22.0f;
+            if (lg.hist[e][0] != sn) continue;
+            tg[0] = 0;
+            if (lg.hist[e][4] & 1)  strcat(tg, "LIB ");
+            if (lg.hist[e][4] & 2)  strcat(tg, "SUL ");
+            if (lg.hist[e][4] & 4)  strcat(tg, "MUN ");
+            if (lg.hist[e][4] & 8)  strcat(tg, "NAC ");
+            if (lg.hist[e][4] & 16) strcat(tg, "SERIE-A ");
+            if (lg.hist[e][4] & 32) strcat(tg, "SERIE-B ");
+            if (!tg[0]) strcpy(tg, "--");
+            sprintf(buf, "%d", sn);                    text(40.0f, y, 0.28f, COL(255, 235, 110), buf);
+            sprintf(buf, "%c", lg.hist[e][1] ? 'B' : 'A'); text(100.0f, y, 0.28f, COL(225, 235, 228), buf);
+            sprintf(buf, "%d.", lg.hist[e][2]);        text(180.0f, y, 0.28f, lg.hist[e][2] == 1 ? COL(150, 255, 170) : COL(225, 235, 228), buf);
+            text(260.0f, y, 0.26f, COL(225, 235, 228), CHAR_NAME[lg.hist[e][3]]);
+            text(450.0f, y, 0.22f, COL(255, 215, 70), tg);
+            if (lg.hist[e][5] != lg.hist[e][1]) text(214.0f, y, 0.22f, lg.hist[e][5] ? COL(255, 120, 110) : COL(150, 255, 170), lg.hist[e][5] ? "CAIU" : "SUBIU");
+            shown++;
+        }
+        if (!shown) runCenter(230.0f, 0.3f, COL(150, 175, 160), "TERMINE UMA TEMPORADA PARA COMECAR O HISTORICO");
+        runCenter(400.0f, 0.32f, COL(200, 215, 205), "X OU O VOLTA");
     } else if (lgScr == LS_PREP) {
         int opp = ligaNextOpp(), r;
         char v[40], tbuf[40], mbuf[40];
-        runCenter(70.0f, 0.4f, COL(255, 245, 190), lg.done ? cupTitle() : "ANTES DA PARTIDA");
+        runCenter(70.0f, 0.4f, COL(255, 245, 190), (lg.done || natPend()) ? cupTitle() : "ANTES DA PARTIDA");
         if (opp >= 0) { sprintf(buf, "%s x %s   (ESTILO %s)", CHAR_NAME[lg.me], CHAR_NAME[opp], STY_NAME[CHAR_STY[opp]]); runCenter(96.0f, 0.3f, COL(200, 225, 205), buf); }
         if (lgDiff) sprintf(v, "< %s >", LVL_NAME[lgDiff - 1]);
         else sprintf(v, "< AUTOMATICA: %s >", LVL_NAME[ligaOppLevel(opp >= 0 ? opp : 0)]);
@@ -9847,12 +9984,14 @@ static void drawLigaOverlay(void)
             if (lg.mundRes) sprintf(buf, "MUNDIAL: %s x %s (EUROPA) - CAMPEAO: %s", CHAR_NAME[lg.libCh], CHAR_NAME[lg.mundOpp], CHAR_NAME[lg.mundRes == 1 ? lg.libCh : lg.mundOpp]);
             else sprintf(buf, "MUNDIAL: %s", ph >= 5 ? "EM ANDAMENTO" : "AGUARDANDO");
             runCenter(244.0f, 0.28f, COL(255, 215, 70), buf);
-            sprintf(buf, "SEUS TITULOS: LIBERTADORES %d   SUL-AMERICANA %d   MUNDIAL %d", lg.titles[0], lg.titles[1], lg.titles[2]);
-            runCenter(272.0f, 0.26f, COL(200, 225, 205), buf);
-            if (lg.div2[lg.me] != d) runCenter(298.0f, 0.34f, d ? COL(150, 255, 170) : COL(255, 120, 110), d ? "NA PROXIMA TEMPORADA: SERIE A" : "NA PROXIMA TEMPORADA: SERIE B");
-            else { sprintf(buf, "NA PROXIMA TEMPORADA: CONTINUA NA SERIE %c", d ? 'B' : 'A'); runCenter(298.0f, 0.3f, COL(200, 210, 205), buf); }
-            if (lg.cupPrize > 0) { sprintf(buf, "PREMIOS DAS COPAS: +%d MOEDAS", lg.cupPrize); runCenter(324.0f, 0.3f, COL(255, 215, 70), buf); }
-            if (cupPend()) runCenter(352.0f, 0.3f, COL(255, 225, 90), "VOCE TEM UM JOGO DE COPA: JOGUE NO MENU DA LIGA");
+            if (lg.natCh >= 0) sprintf(buf, "COPA NACIONAL: %s%s", CHAR_NAME[lg.natCh], lg.natCh == lg.me ? " (VOCE!)" : "");
+            else sprintf(buf, "COPA NACIONAL: --");
+            runCenter(264.0f, 0.28f, COL(150, 230, 150), buf);
+            runCenter(292.0f, 0.26f, COL(200, 225, 205), "TODOS OS SEUS TITULOS: MENU DA LIGA > TROFEUS E HISTORICO");
+            if (lg.div2[lg.me] != d) runCenter(314.0f, 0.34f, d ? COL(150, 255, 170) : COL(255, 120, 110), d ? "NA PROXIMA TEMPORADA: SERIE A" : "NA PROXIMA TEMPORADA: SERIE B");
+            else { sprintf(buf, "NA PROXIMA TEMPORADA: CONTINUA NA SERIE %c", d ? 'B' : 'A'); runCenter(314.0f, 0.3f, COL(200, 210, 205), buf); }
+            if (lg.cupPrize + lg.natPrize > 0) { sprintf(buf, "PREMIOS DAS COPAS: +%d MOEDAS", lg.cupPrize + lg.natPrize); runCenter(338.0f, 0.3f, COL(255, 215, 70), buf); }
+            if (cupPend()) runCenter(364.0f, 0.3f, COL(255, 225, 90), "VOCE TEM UM JOGO DE COPA: JOGUE NO MENU DA LIGA");
         }
         runCenter(400.0f, 0.32f, COL(200, 215, 205), "X OU O VOLTA");
     }
@@ -10729,10 +10868,15 @@ static void slotDraw(void)
         sprintf(buf, "SLOT %d", i + 1);
         text(112, y + 2, 0.46f, tc, buf);
         if (!slOk[i]) { text(300, y + 8, 0.36f, COL(120,130,145), "VAZIO"); continue; }
-        sprintf(buf, "MOEDAS %d   VITORIAS %d", slCoins[i], slWins[i]);
-        text(230, y - 1, 0.28f, COL(225,235,245), buf);
-        if (slHasLg[i]) sprintf(buf, "LIGA: TEMPORADA %d  RODADA %d", slSeason[i], slRound[i]);
-        else sprintf(buf, "SEM LIGA");
+        {
+            int k, mx = 0;
+            for (k = 0; k < NSLOT; k++) if (slOk[k] && slSeq[k] > mx) mx = slSeq[k];
+            if (slMe[i] >= 0) sprintf(buf, "SALVO #%d%s   %s", slSeq[i], slSeq[i] == mx ? " (ULTIMO)" : "", CHAR_NAME[slMe[i]]);
+            else sprintf(buf, "SALVO #%d%s", slSeq[i], slSeq[i] == mx ? " (ULTIMO)" : "");
+            text(230, y - 1, 0.28f, COL(255,235,150), buf);
+        }
+        if (slHasLg[i]) sprintf(buf, "SERIE %c  TEMP %d  MOEDAS %d  VIT %d", slDiv[i] ? 'B' : 'A', slSeason[i], slCoins[i], slWins[i]);
+        else sprintf(buf, "SEM LIGA  MOEDAS %d  VIT %d", slCoins[i], slWins[i]);
         text(230, y + 15, 0.26f, COL(150,220,255), buf);
     }
     hbox(70, 344, 570, 394, CA(255, 215, 60, 0x50), CA(8, 14, 26, 0x70));
@@ -13605,6 +13749,7 @@ int main(int argc, char *argv[])
         gsKit_clear(g, GS_SETREG_RGBAQ(0x10, 0x10, 0x18, 0x80, 0x00));
         gsKit_prim_sprite(g, 0, 0, (float)g->Width, (float)g->Height, 1, COL(16, 16, 24));
         draw();
+        saveIconDraw();
 #if DEBUG_FPS
         dbgDraw(); dbgFrameEnd();
 #endif
