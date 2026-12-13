@@ -22,7 +22,13 @@ static int lgOn, lgShow, lgScr, lgSel, lgHave, lgNewFmt;
 static int lgSaveGm, lgSaveLvl, lgSaveTab, lgSaveOpp, lgSaveMe, lgSaveRnd0, lgSaveRnd1, lgSaved, lgSaveTime;
 static int lgCupMatch;                                           /* a partida em andamento e de copa (pos-temporada) */
 static int lgDiff, lgTime, lgPrepSel, lgMode = 2;                 /* pre-jogo da liga: dificuldade (0 = AUTOMATICA, 1..NLEVELS), tempo por jogada, linha selecionada */
-enum { LS_HUB, LS_NEW, LS_TABLE, LS_ROUND, LS_TOP, LS_END, LS_PREP, LS_HIST };
+enum { LS_HUB, LS_NEW, LS_TABLE, LS_ROUND, LS_TOP, LS_END, LS_PREP, LS_HIST, LS_DEV };
+#ifndef DEV_DEFAULT
+#define DEV_DEFAULT 0                                 /* compile com -DDEV_DEFAULT=1 para um .elf que ja nasce com o MODO DEV ligado */
+#endif
+static int devMode = DEV_DEFAULT;                     /* MODO DEV (senha 4040): menu de testes da liga; vale ate desligar o console */
+static int devSel;
+static const char *devMsg = "";
 static int turnSecs(void) { return timeSel ? TIME_SEC[timeSel] : (tourney ? 15 : 0); }   /* segundos por jogada; mata-mata (oitavas, quartas, semi, final): padrao 15 s */
 static const unsigned char LG_RATE[LG_N] = { 45, 70, 58, 74, 52, 60, 66, 78, 62, 48, 40, 82, 50, 86, 64, 80, 56, 68, 55, 72, 84 };   /* forca base de cada personagem (0..100) */
 static int ligaTeams(int d, int *t)                   /* times da divisao d, em ordem de indice; devolve quantos */

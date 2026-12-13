@@ -33,6 +33,16 @@ Cartao **LIGA DOS 21** no menu inicial. Os 21 personagens sao times, divididos e
 - **Save proprio**: `mc0:8BALLREIS/liga.sav` (com checksum; guarda tambem os titulos e o historico). Saves de versoes anteriores nao carregam
 - Codigo em `src/liga_slots.inc` (`ligaNew()`, `ligaPairs()`, `ligaFinishRound()`, `ligaSeasonEnd()`, `cupAuto()`, `natStart()`, `histSync()`) e `src/run_liga_ui.inc` (`ligaPlay()`, `ligaMatchEnd()`, `ligaInput()`, `drawLigaOverlay()`). **Nao foi compilado nem testado no PS2**
 
+## MODO DEV (testes da liga)
+Em **OPCOES > SENHAS** digite **4040** para ligar (digite de novo para desligar). Vale ate desligar o console e **nao e salvo**. Para um `.elf` que ja nasce com o modo ligado, compile com `-DDEV_DEFAULT=1`.
+Com ele ligado, no menu da liga aperte **QUADRADO** para abrir o menu DEV:
+- **Pular para a ultima rodada**: simula todas as rodadas ate a ultima (inclusive os seus jogos, que sao sorteados)
+- **Sortear 1 rodada**: avanca uma rodada sem jogar
+- **Ir para o meio (Copa Nacional)**: simula ate o meio da temporada e deixa a Copa Nacional aberta para voce jogar
+- **Fechar temporada: seu time campeao / em ultimo**: vai ate o fim e fecha a temporada com o seu time em 1o (cai na Libertadores) ou em ultimo (rebaixado), para testar copas, Mundial, historico e subida/descida
+- **Simular seus jogos de copa**: resolve na sorte os jogos pendentes de copa
+Mexe na temporada salva (`liga.sav`); use um slot de salvar antes de testar.
+
 ## SALVAR / CARREGAR (5 slots)
 Em **OPCOES > SALVAR E CARREGAR**. Cada slot (`mc0:8BALLREIS/slot1.sav` .. `slot5.sav`) guarda uma copia de todo o progresso: loja, perfil, opcoes e liga. Cada slot mostra o numero do salvamento (`SALVO #n`, o mais recente marcado com `(ULTIMO)`), personagem, serie, temporada, moedas e vitorias. Salvar sobre um slot ocupado e carregar pedem confirmacao. Sempre que o jogo grava no memory card aparece um **icone de cartao** no canto superior direito (verde = salvo, vermelho = erro).
 

@@ -58,6 +58,40 @@ static void ligaPlay(void)                            /* joga a rodada: partida 
     lgShow = 0;
     vsBegin(0);
 }
+/* ---------- MODO DEV da liga (senha 4040 em OPCOES > SENHAS): pula partes da temporada para testar tabela, copas, Mundial, historico ---------- */
+static void devSimTo(int target, int autoNat)         /* simula rodadas (inclusive as do seu time) ate a rodada target (indice) */
+{
+    int guard = 0;
+    while (!lg.done && lg.round < target && guard++ < 100) {
+        if (natPend()) { if (!autoNat) break; while (natPend()) natMatchEnd((int)(rnd() % 2)); }
+        ligaFinishRound(0);
+    }
+    if (autoNat) while (natPend()) natMatchEnd((int)(rnd() % 2));
+}
+static void devCloseSeason(int mode)                  /* mode 0 = termina normal, 1 = seu time campeao, 2 = seu time em ultimo */
+{
+    devSimTo(lgRounds() - 1, 1);
+    if (lg.done) return;
+    if (mode == 1) lg.pts[lg.me] += 1000;
+    else if (mode == 2) lg.pts[lg.me] = -1000;
+    ligaFinishRound(0);
+}
+static void devRun(int item)
+{
+    int guard;
+    if (item < 5 && lg.done) { devMsg = "TEMPORADA JA ENCERRADA: FACA UMA NOVA"; return; }
+    switch (item) {
+    case 0: devSimTo(lgRounds() - 1, 1); devMsg = "PRONTO: ULTIMA RODADA"; break;
+    case 1: if (natPend()) { devMsg = "JOGUE A COPA NACIONAL ANTES"; break; } ligaFinishRound(0); devMsg = "RODADA SORTEADA"; break;
+    case 2: devSimTo(lgRounds() / 2, 0); devMsg = natPend() ? "MEIO DA TEMPORADA: COPA NACIONAL ABERTA" : "MEIO DA TEMPORADA"; break;
+    case 3: devCloseSeason(1); devMsg = "TEMPORADA FECHADA: SEU TIME CAMPEAO"; break;
+    case 4: devCloseSeason(2); devMsg = "TEMPORADA FECHADA: SEU TIME EM ULTIMO"; break;
+    case 5:
+        for (guard = 0; guard < 12 && (cupPend() || natPend()); guard++) { if (cupPend()) cupMatchEnd((int)(rnd() % 2)); else natMatchEnd((int)(rnd() % 2)); }
+        devMsg = "JOGOS DE COPA SIMULADOS"; break;
+    default: lgScr = LS_HUB; break;
+    }
+}
 static void ligaInput(unsigned int pressed)
 {
     if (!lgShow) {                                    /* tela normal de fim de partida: X abre os resultados da rodada */
@@ -75,6 +109,7 @@ static void ligaInput(unsigned int pressed)
     case LS_HUB:
         if (pressed & (PAD_LEFT | PAD_UP))    lgSel = (lgSel + 6) % 7;
         if (pressed & (PAD_RIGHT | PAD_DOWN)) lgSel = (lgSel + 1) % 7;
+        if (devMode && (pressed & PAD_SQUARE)) { lgScr = LS_DEV; devSel = 0; devMsg = ""; return; }
         if (pressed & PAD_CROSS) {
             if (lgSel == 0) { if (lg.done && !cupPend()) lgScr = LS_END; else if (ligaNextOpp() < 0) ligaPlay(); else { lgScr = LS_PREP; lgPrepSel = 3; } }
             else if (lgSel == 1) lgScr = LS_TABLE;
@@ -84,6 +119,12 @@ static void ligaInput(unsigned int pressed)
             else if (lgSel == 5) { lgNewFmt = lg.fmt; lgScr = LS_NEW; }
             else { ligaLeave(); menuInit(); state = S_MENU; }
         } else if (pressed & (PAD_CIRCLE | PAD_START)) { ligaLeave(); menuInit(); state = S_MENU; }
+        return;
+    case LS_DEV:
+        if (pressed & PAD_UP)   devSel = (devSel + 6) % 7;
+        if (pressed & PAD_DOWN) devSel = (devSel + 1) % 7;
+        if (pressed & PAD_CROSS) { devMsg = ""; devRun(devSel); ligaSave(); }
+        else if (pressed & (PAD_CIRCLE | PAD_START)) lgScr = LS_HUB;
         return;
     case LS_PREP:
         if (pressed & PAD_UP)   lgPrepSel = (lgPrepSel + 3) % 4;
@@ -162,7 +203,7 @@ static void drawLigaOverlay(void)
             runBoxDraw(170.0f, 112.0f + i * 40.0f * 0.85f, 470.0f, 138.0f + i * 40.0f * 0.85f, lgSel == i);
             text(320.0f - tw(0.34f, i == 0 ? h0 : HI[i]) * 0.5f, 118.0f + i * 40.0f * 0.85f, 0.34f, lgSel == i ? COL(255, 235, 110) : COL(225, 235, 228), i == 0 ? h0 : HI[i]);
         }
-        runCenter(400.0f, 0.32f, COL(200, 215, 205), "CIMA/BAIXO ESCOLHE   X CONFIRMA   O SAI");
+        runCenter(400.0f, 0.32f, COL(200, 215, 205), devMode ? "CIMA/BAIXO ESCOLHE   X CONFIRMA   O SAI   QUADRADO: DEV" : "CIMA/BAIXO ESCOLHE   X CONFIRMA   O SAI");
     } else if (lgScr == LS_TABLE) {
         text(44.0f, 50.0f + 6.0f, 0.24f, COL(170, 200, 180), "POS");
         text(86.0f, 56.0f, 0.24f, COL(170, 200, 180), "TIME");
@@ -192,6 +233,21 @@ static void drawLigaOverlay(void)
         text(430.0f, 140.0f, 0.2f, COL(150, 175, 160), "BP BOLAS PRO");
         text(430.0f, 152.0f, 0.2f, COL(150, 175, 160), "SB SALDO DE BOLAS");
         runCenter(400.0f, 0.32f, COL(200, 215, 205), "X OU O VOLTA");
+    } else if (lgScr == LS_DEV) {
+        static const char *DV[7] = { "PULAR PARA A ULTIMA RODADA", "SORTEAR 1 RODADA", "IR PARA O MEIO (COPA NACIONAL)", "FECHAR TEMPORADA: SEU TIME CAMPEAO",
+                                     "FECHAR TEMPORADA: SEU TIME EM ULTIMO", "SIMULAR SEUS JOGOS DE COPA", "VOLTAR" };
+        runCenter(54.0f, 0.4f, COL(255, 120, 110), "MODO DEV");
+        sprintf(buf, "TEMPORADA %d  SERIE %c  RODADA %d/%d  %s", lg.season, lg.div[lg.me] ? 'B' : 'A', lg.round < NR ? lg.round + 1 : NR, NR,
+                lg.done ? "(ENCERRADA)" : (natPend() ? "(COPA NACIONAL)" : ""));
+        runCenter(82.0f, 0.28f, COL(200, 225, 205), buf);
+        for (i = 0; i < 7; i++) {
+            float y0 = 104.0f + i * 34.0f;
+            runBoxDraw(130.0f, y0, 510.0f, y0 + 28.0f, devSel == i);
+            text(320.0f - tw(0.3f, DV[i]) * 0.5f, y0 + 8.0f, 0.3f, devSel == i ? COL(255, 235, 110) : COL(225, 235, 228), DV[i]);
+        }
+        if (devMsg[0]) runCenter(350.0f, 0.32f, COL(150, 255, 170), devMsg);
+        runCenter(376.0f, 0.26f, COL(255, 190, 120), "SO PARA TESTES: MEXE NA SUA TEMPORADA SALVA");
+        runCenter(400.0f, 0.32f, COL(200, 215, 205), "CIMA/BAIXO ESCOLHE   X EXECUTA   O VOLTA");
     } else if (lgScr == LS_HIST) {
         static const char *TN[6] = { "LIBERT.", "SUL-AM.", "MUNDIAL", "C.NACIONAL", "SERIE A", "SERIE B" };
         int k, shown = 0, sn;

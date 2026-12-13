@@ -415,6 +415,7 @@ static void pwInput(u32 pr)
         rareOwn = (1 << NRARE) - 1; shopSave(); pwMsg = "TUDO DA LOJA LIBERADO!";
     }
     else if (code == 1308) { superCue = 1; pwMsg = "TACO LIBERADO NA ABA SECRETO!"; }
+    else if (code == 4040) { devMode = !devMode; pwMsg = devMode ? "MODO DEV LIGADO (QUADRADO NA LIGA)" : "MODO DEV DESLIGADO"; }
     else pwMsg = "SENHA ERRADA";
 }
 static void pwDraw(void)
