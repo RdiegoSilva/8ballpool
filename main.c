@@ -173,7 +173,7 @@ static int runBoss = -1, runStolen = -1, runStolenCue, runBossWon;
 #define MAP_C 3
 enum { NT_MATCH, NT_ELITE, NT_BOSS, NT_SHOP, NT_REST, NT_EVT };
 enum { RS_NONE, RS_MAP, RS_SHOP, RS_REST, RS_EVT, RS_WIN };
-static const char *NT_NAME __attribute__((unused))[6] = { "PARTIDA", "ELITE", "CHEFE", "LOJA", "DESCANSO", "EVENTO" };
+static const char *NT_NAME[6] __attribute__((unused)) = { "PARTIDA", "ELITE", "CHEFE", "LOJA", "DESCANSO", "EVENTO" };
 static unsigned char runMapT[MAP_F][MAP_C];
 static int runPath[MAP_F], runScr, runFloor = -1, runCol, runNodeT, runMapSel, runGold, runPicksLeft, runBossBase;
 static int runShopCard[3], runShopSold[3], runRem, runRemSel, runEvt, runEvtDone;
