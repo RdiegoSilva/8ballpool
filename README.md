@@ -14,7 +14,7 @@ O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela n
 - Um evento por tacada; a mensagem aparece quando comeca a jogada do BOT. Fica em `rvEval()`, `rvNotePower()` e nos ganchos de `startStrike()`, da fisica das cacapas e da barra de forca
 
 ## Modo SINUCA RUN (novo, roguelike)
-Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao SINUCA RUN no menu inicial** (o 2o da esquerda, depois de JOGAR; o atalho **QUADRADO** continua funcionando). Com o 8o cartao, os cartoes do menu ficaram mais estreitos (70 px).
+Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao SINUCA RUN no menu inicial** (o 2o da esquerda, depois de JOGAR; QUADRADO nao faz nada no menu). Com o 8o cartao, os cartoes do menu ficaram mais estreitos (70 px).
 - **Corrida**: 3 vidas. Cada partida e **MINI** contra o BOT, com adversario e mesa sorteados. O nivel do BOT sobe a cada vitoria (Facil na 1a, ate o ultimo nivel na 6a em diante). Perdeu a partida = perde 1 vida; sem vidas = fim da corrida
 - **Cartas**: depois de cada vitoria, escolha 1 de 3 (esquerda/direita e X). As passivas ficam ate o fim da corrida: **CACAPAS GORDAS** (+20% nas suas tacadas), **RECARGA RAPIDA** (poderes recarregam 1 tacada mais rapido), **GIZ ETERNO**, **MOEDAS EM DOBRO**. **VIDA EXTRA** da 1 vida (maximo 5). As cartas de **TACO** (Ilusionista, Construtor, Policial, Coveiro, Chapolin, Gato, Mago) trocam o seu taco e, com ele, os poderes
 - **Regras da corrida**: o taco vem so das cartas (o SELECT fica bloqueado) e nao da para reiniciar a partida na pausa. Desistir pela pausa ou por START na tela de resultado nao da premio

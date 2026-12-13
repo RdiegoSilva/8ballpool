@@ -10814,7 +10814,7 @@ static void tossInput(u32 pr)
     if (toss > 3 && bot) { if (++botTimer < 60) return; tSel = rnd() & 1; pr = PAD_CROSS; }
     else if (toss == 3 && bot) { if (++botTimer < 60) return; tSel = temBolas() ? (rnd() & 1) : 0; pr = PAD_CROSS; }
     if (tAnim > 0) {                                  /* moeda no ar e resultado */
-        if (++tAnim == 90) SFX(SFX_OK, 80);
+        { int oa = tAnim; tAnim += tAnim < 90 ? 2 : 3; if (oa < 90 && tAnim >= 90) SFX(SFX_OK, 80); }   /* cara ou coroa mais rapido: voo 2x e resultado 3x */
         if (tAnim < 170) return;
         tAnim = 0; toss = temBolas() ? 3 : 4; tSideDone = tBallDone = 0; tSel = 0;
         return;
@@ -12192,7 +12192,6 @@ int main(int argc, char *argv[])
             if (pScr == 1) { if (pressed & (PAD_CIRCLE | PAD_TRIANGLE)) pScr = 0; break; }
             prCheck();
             if (pressed & PAD_TRIANGLE) { pScr = 1; break; }
-            if (pressed & PAD_SQUARE) { runStart(); break; }                 /* SINUCA RUN */
             if (pressed & (PAD_LEFT | PAD_UP))    menuSel = MENU_ORD[(menuSlot(menuSel) + 7) % 8];
             if (pressed & (PAD_RIGHT | PAD_DOWN)) menuSel = MENU_ORD[(menuSlot(menuSel) + 1) % 8];
             if (pressed & (PAD_CROSS | PAD_START)) {
