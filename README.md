@@ -5,6 +5,9 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Fundo do menu: BAR DE SINUCA A NOITE (novo)
+O cenario de fundo (`drawBackdropEx()`, usado no menu e nas sub-telas) deixou de ser a cidade ao por do sol e virou um bar: parede de tabuas escuras com rodameio, guirlandas de lampadas quentes nos cantos, neon rosa **SINUCA** e neon ciano **BAR** (esse pisca de vez em quando), duas lampadas verdes de mesa com cone de luz e o feltro agora **verde escuro**, com luz quente por cima. As funcoes antigas `skyCol()` e `palmTree()` ficaram no codigo sem uso.
+
 ## RIVAL QUE APRENDE (novo)
 O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela na vez dele. Vale contra o BOT do nivel MEDIO para cima (nao no treino nem no 2 jogadores) e dura enquanto o console estiver ligado (**nao e salvo** no memory card).
 - **Poder favorito**: com 2 usos do mesmo poder ele anota ("O BOT ANOTOU: VOCE ADORA X"); com 4 ele aprende e esse poder passa a **demorar +1 tacada para voltar**

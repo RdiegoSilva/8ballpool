@@ -8156,39 +8156,52 @@ static u64 skyCol(float f)
 static void drawBackdropEx(int withBalls)
 {
     int k, i, layer;
-    /* ceu do por do sol: roxo -> rosa -> laranja */
-#if GFX_ROUND
-    for (k = 0; k < 17; k++) gradV(0, k * 16.0f, 640, k * 16.0f + 16.5f, skyCol(k / 16.0f), skyCol((k + 1) / 16.0f));
-    for (k = 17; k < 0; k++) {
-#else
-    for (k = 0; k < 17; k++) {
-#endif
-        float f = k / 16.0f;
-        int r, gg, bl;
-        if (f < 0.55f) { float u = f / 0.55f; r = 54 + (int)(150 * u); gg = 20 + (int)(30 * u); bl = 100 + (int)(10 * u); }
-        else           { float u = (f - 0.55f) / 0.45f; r = 204 + (int)(51 * u); gg = 50 + (int)(100 * u); bl = 110 - (int)(40 * u); }
-        rect(0, k * 16.0f, 640, k * 16.0f + 17.0f, COL(r, gg, bl));
+    (void)skyCol; (void)palmTree;                                    /* o cenario antigo (por do sol) deixou de ser usado */
+    /* BAR DE SINUCA A NOITE: parede de madeira escura, neons, lampadas de mesa e luz quente sobre o feltro */
+    for (k = 0; k < 68; k++) {                                       /* parede: degrade marrom-vinho bem escuro, mais clara perto da mesa */
+        float u = k / 67.0f;
+        rect(0, k * 4.0f, 640, k * 4.0f + 4.5f, COL(22 + (int)(34 * u), 12 + (int)(18 * u), 24 + (int)(8 * u)));
     }
-    for (k = 0; k < 4; k++) discN(380.0f, 266.0f, 240.0f - k * 55.0f, CA(255, 190, 100, 0x0a), 28);   /* brilho do horizonte */
-    /* predios: camada de tras (clara, sem janelas) e da frente (escura, com janelas acesas) */
-    for (layer = 0; layer < 2; layer++) {
-        float x = layer ? -10.0f : -30.0f;
-        int n = 0;
-        while (x < 650.0f) {
-            float w = 20.0f + ((n * 13 + layer * 7) % 5) * 7.0f;
-            float h = (layer ? 46.0f : 76.0f) + ((n * 37 + layer * 19) % 11) * (layer ? 7.0f : 9.0f);
-            rect(x, 270.0f - h, x + w, 271.0f, layer ? COL(40, 18, 72) : COL(108, 48, 124));
-            if (layer) {
-                int wy, wx;
-                for (wy = (int)(270.0f - h) + 6; wy < 262; wy += 9)
-                    for (wx = (int)x + 3; wx + 3 < (int)(x + w) - 2; wx += 7)
-                        if ((n * 7 + wy * 3 + wx) % 5 == 0) rect((float)wx, (float)wy, (float)wx + 3.0f, (float)wy + 4.0f, CA(255, 200, 110, 0x60));
-            }
-            x += w + (layer ? 2.0f : 1.0f); n++;
+    for (k = 0; k < 26; k++) {                                       /* tabuas de madeira na vertical */
+        float x = k * 25.0f;
+        rect(x, 0, x + 25.0f, 268, (k & 1) ? CA(70, 38, 30, 0x24) : CA(0, 0, 0, 0x1c));
+        rect(x, 0, x + 1.5f, 268, CA(0, 0, 0, 0x40));
+    }
+    rect(0, 206, 640, 209, CA(150, 96, 52, 0x50));                   /* rodameio de madeira */
+    rect(0, 209, 640, 212, CA(0, 0, 0, 0x50));
+    for (layer = 0; layer < 2; layer++) {                            /* guirlandas de lampadas quentes nos cantos */
+        float gx0 = layer ? 480.0f : 0.0f, gx1 = layer ? 640.0f : 160.0f;
+        int nb = 7;
+        for (i = 0; i < nb; i++) {
+            float u = (i + 0.5f) / nb, bx = gx0 + (gx1 - gx0) * u, by = 82.0f + 7.0f * sinf(u * 3.14159f * 2.0f) + 8.0f * (1.0f - fabsf(2.0f * u - 1.0f));
+            float tw0 = 0.5f + 0.5f * sinf(menuT * 0.07f + i * 1.7f + layer * 2.0f);
+            beam(bx, by - 8.0f, bx, by - 3.0f, 1.0f, CA(20, 14, 16, 0xa0));
+            discN(bx, by, 9.0f, CA(255, 190, 80, 0x0c + (int)(0x08 * tw0)), 12);
+            discN(bx, by, 3.0f, COL(255, 214 + (int)(30 * tw0), 120), 8);
         }
     }
-    rect(0, 244, 640, 270, CA(255, 150, 90, 0x14));                  /* neblina quente na base dos predios */
-    palmTree(32.0f, 150.0f, 14.0f); palmTree(84.0f, 96.0f, 9.0f); palmTree(610.0f, 132.0f, -12.0f);
+    {                                                                /* neon rosa SINUCA (esq) e neon ciano BAR (dir) */
+        static const char *NA = "SINUCA", *NB = "BAR";
+        float sa = 0.62f, sb = 0.95f, xa = 60.0f, ya = 100.0f, xb = 640.0f - 60.0f - tw(sb, NB), yb = 96.0f;
+        int off = (menuT / 41) % 13 == 0;                            /* o neon da direita pisca de vez em quando */
+        u64 pk = COL(255, 90, 190), pkg = CA(255, 60, 170, 0x22), cy = off ? COL(70, 140, 150) : COL(90, 245, 255), cyg = off ? CA(0, 0, 0, 0) : CA(60, 230, 255, 0x22);
+        frameR(xa - 8, ya - 6, xa + tw(sa, NA) + 8, ya + 24, 4.0f, pkg);  frameR(xa - 8, ya - 6, xa + tw(sa, NA) + 8, ya + 24, 1.4f, pk);
+        text(xa - 1.5f, ya - 1.5f, sa, pkg, NA); text(xa + 1.5f, ya + 1.5f, sa, pkg, NA);
+        text(xa, ya, sa, COL(255, 170, 225), NA);
+        frameR(xb - 8, yb - 6, xb + tw(sb, NB) + 8, yb + 32, 4.0f, cyg);  frameR(xb - 8, yb - 6, xb + tw(sb, NB) + 8, yb + 32, 1.4f, cy);
+        text(xb - 1.5f, yb - 1.5f, sb, cyg, NB); text(xb + 1.5f, yb + 1.5f, sb, cyg, NB);
+        text(xb, yb, sb, off ? COL(110, 170, 180) : COL(200, 255, 255), NB);
+    }
+    for (k = 0; k < 2; k++) {                                        /* lampadas de mesa penduradas, com cone de luz */
+        float lx = k ? 622.0f : 18.0f;
+        quad(lx - 12.0f, 112.0f, lx + 12.0f, 112.0f, lx + 96.0f, 268.0f, lx - 96.0f, 268.0f, CA(255, 225, 140, 0x0c));
+        quad(lx - 8.0f, 112.0f, lx + 8.0f, 112.0f, lx + 52.0f, 268.0f, lx - 52.0f, 268.0f, CA(255, 235, 170, 0x0c));
+        beam(lx, 70.0f, lx, 96.0f, 1.2f, COL(30, 24, 24));
+        quad(lx - 6.0f, 96.0f, lx + 6.0f, 96.0f, lx + 20.0f, 114.0f, lx - 20.0f, 114.0f, COL(20, 96, 58));        /* cupula verde */
+        rect(lx - 20.0f, 113.0f, lx + 20.0f, 116.0f, COL(214, 170, 70));                                          /* aro dourado */
+        discN(lx, 117.0f, 5.0f, COL(255, 240, 190), 8);
+    }
+    rect(0, 244, 640, 270, CA(255, 170, 80, 0x10));                  /* luz quente na base da parede */
     /* mesa: borda de madeira com losangos e feltro azul-petroleo */
     rect(0, 268, 640, 281, COL(88, 44, 28));
     rect(0, 268, 640, 271, COL(168, 104, 56));
@@ -8198,12 +8211,12 @@ static void drawBackdropEx(int withBalls)
         float u = k / 10.0f, y = 281.0f + k * 16.0f;
 #if GFX_ROUND
         float u2 = (k + 1) / 10.0f;
-        gradV(0, y, 640, y + 16.5f, COL(24 - (int)(18 * u), 160 - (int)(90 * u), 178 - (int)(86 * u)), COL(24 - (int)(18 * u2), 160 - (int)(90 * u2), 178 - (int)(86 * u2)));
+        gradV(0, y, 640, y + 16.5f, COL(16 - (int)(12 * u), 122 - (int)(76 * u), 70 - (int)(40 * u)), COL(16 - (int)(12 * u2), 122 - (int)(76 * u2), 70 - (int)(40 * u2)));
 #else
-        rect(0, y, 640, y + 17.0f, COL(24 - (int)(18 * u), 160 - (int)(90 * u), 178 - (int)(86 * u)));
+        rect(0, y, 640, y + 17.0f, COL(16 - (int)(12 * u), 122 - (int)(76 * u), 70 - (int)(40 * u)));
 #endif
     }
-    for (k = 0; k < 2; k++) discN(320.0f, 370.0f, 300.0f - k * 90.0f, CA(120, 235, 240, 0x08), 30);   /* luz sobre o feltro */
+    for (k = 0; k < 2; k++) discN(320.0f, 370.0f, 300.0f - k * 90.0f, CA(255, 235, 150, 0x0a), 30);   /* luz sobre o feltro */
     for (k = 0; withBalls && k < NMB; k++) {                         /* bolas rolando na mesa */
         int id = MB_ID[k];
         discN(b[id].x + 5, b[id].y + 7, MBR * 1.05f, GS_SETREG_RGBAQ(0, 0, 0, 0x28, 0x00), 14);
