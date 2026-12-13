@@ -173,7 +173,7 @@ static int runBoss = -1, runStolen = -1, runStolenCue, runBossWon;
 #define MAP_C 3
 enum { NT_MATCH, NT_ELITE, NT_BOSS, NT_SHOP, NT_REST, NT_EVT };
 enum { RS_NONE, RS_MAP, RS_SHOP, RS_REST, RS_EVT, RS_WIN };
-static const char *NT_NAME[6] = { "PARTIDA", "ELITE", "CHEFE", "LOJA", "DESCANSO", "EVENTO" };
+static const char *NT_NAME __attribute__((unused))[6] = { "PARTIDA", "ELITE", "CHEFE", "LOJA", "DESCANSO", "EVENTO" };
 static unsigned char runMapT[MAP_F][MAP_C];
 static int runPath[MAP_F], runScr, runFloor = -1, runCol, runNodeT, runMapSel, runGold, runPicksLeft, runBossBase;
 static int runShopCard[3], runShopSold[3], runRem, runRemSel, runEvt, runEvtDone;
@@ -1714,7 +1714,7 @@ static void skinMip(int id)
             atlas2[((id / 4) * SKH2 + py) * ATLAS2_W + (id % 4) * SKW2 + px] = r | (gg << 8) | (bb << 16) | (128u << 24);
         }
 }
-static void mipAll(void) { int i; if (!useTex2) return; for (i = 0; i < 16; i++) skinMip(i); gsKit_texture_upload(g, &ballTex2); }
+static void __attribute__((unused)) mipAll(void) { int i; if (!useTex2) return; for (i = 0; i < 16; i++) skinMip(i); gsKit_texture_upload(g, &ballTex2); }
 static void initBallTex2(void)   /* chamada depois das fontes: se faltar VRAM, so segue sem o atlas fino */
 {
     int i;
@@ -1796,7 +1796,8 @@ static void renderSkin(int id, int ox, int oy)
                 }
                 if (skinStyleEff == 5) {                             /* CHAMAS: base quente em degrade (vermelho > laranja > amarelo) */
                     float h = (-y + 1.0f) * 0.5f, w2 = (h - 0.45f) * 1.9f;
-                    if (w2 < 0.0f) w2 = 0.0f; if (w2 > 1.0f) w2 = 1.0f;
+                    if (w2 < 0.0f) w2 = 0.0f;
+                    if (w2 > 1.0f) w2 = 1.0f;
                     w2 *= 0.80f + 0.20f * sinf(atan2f(z, x) * 5.0f + id);
                     cr = cr + (255.0f - cr) * w2; cg = cg + ((h > 0.8f ? 210.0f : 90.0f) - cg) * w2; cb = cb * (1.0f - w2) + 10.0f * w2;
                 } else if (skinStyleEff == 6) {                      /* OURO: tudo vira tons de ouro, numeros continuam escuros */
@@ -1845,8 +1846,10 @@ static void initBallTex(void)
             mP[a][c][0] = cosf(p) * cosf(l);
             mP[a][c][1] = sinf(p);
             mP[a][c][2] = cosf(p) * sinf(l);
-            if (u < 0.5f) u = 0.5f; if (u > SKW - 0.5f) u = SKW - 0.5f;
-            if (v < 0.5f) v = 0.5f; if (v > SKH - 0.5f) v = SKH - 0.5f;
+            if (u < 0.5f) u = 0.5f;
+            if (u > SKW - 0.5f) u = SKW - 0.5f;
+            if (v < 0.5f) v = 0.5f;
+            if (v > SKH - 0.5f) v = SKH - 0.5f;
             mUV[a][c][0] = u; mUV[a][c][1] = v;
         }
 
@@ -1983,12 +1986,22 @@ static void drawBallMesh(int id, float x, float y, float r)
             float u3 = mUV[a+1][c][0],   v3 = mUV[a+1][c][1];
             if (small) {   /* atlas fino: coordenadas na metade, presas ao centro do primeiro/ultimo texel da celula */
                 u0 *= 0.5f; u1 *= 0.5f; u2 *= 0.5f; u3 *= 0.5f; v0 *= 0.5f; v1 *= 0.5f; v2 *= 0.5f; v3 *= 0.5f;
-                if (u0 < 0.5f) u0 = 0.5f; if (u1 < 0.5f) u1 = 0.5f; if (u2 < 0.5f) u2 = 0.5f; if (u3 < 0.5f) u3 = 0.5f;
-                if (u0 > SKW/2 - 0.5f) u0 = SKW/2 - 0.5f; if (u1 > SKW/2 - 0.5f) u1 = SKW/2 - 0.5f;
-                if (u2 > SKW/2 - 0.5f) u2 = SKW/2 - 0.5f; if (u3 > SKW/2 - 0.5f) u3 = SKW/2 - 0.5f;
-                if (v0 < 0.5f) v0 = 0.5f; if (v1 < 0.5f) v1 = 0.5f; if (v2 < 0.5f) v2 = 0.5f; if (v3 < 0.5f) v3 = 0.5f;
-                if (v0 > SKH/2 - 0.5f) v0 = SKH/2 - 0.5f; if (v1 > SKH/2 - 0.5f) v1 = SKH/2 - 0.5f;
-                if (v2 > SKH/2 - 0.5f) v2 = SKH/2 - 0.5f; if (v3 > SKH/2 - 0.5f) v3 = SKH/2 - 0.5f;
+                if (u0 < 0.5f) u0 = 0.5f;
+                if (u1 < 0.5f) u1 = 0.5f;
+                if (u2 < 0.5f) u2 = 0.5f;
+                if (u3 < 0.5f) u3 = 0.5f;
+                if (u0 > SKW/2 - 0.5f) u0 = SKW/2 - 0.5f;
+                if (u1 > SKW/2 - 0.5f) u1 = SKW/2 - 0.5f;
+                if (u2 > SKW/2 - 0.5f) u2 = SKW/2 - 0.5f;
+                if (u3 > SKW/2 - 0.5f) u3 = SKW/2 - 0.5f;
+                if (v0 < 0.5f) v0 = 0.5f;
+                if (v1 < 0.5f) v1 = 0.5f;
+                if (v2 < 0.5f) v2 = 0.5f;
+                if (v3 < 0.5f) v3 = 0.5f;
+                if (v0 > SKH/2 - 0.5f) v0 = SKH/2 - 0.5f;
+                if (v1 > SKH/2 - 0.5f) v1 = SKH/2 - 0.5f;
+                if (v2 > SKH/2 - 0.5f) v2 = SKH/2 - 0.5f;
+                if (v3 > SKH/2 - 0.5f) v3 = SKH/2 - 0.5f;
             }
             if ((x1-x0)*(y2-y0) - (y1-y0)*(x2-x0) > 0)
                 gsKit_prim_triangle_goraud_texture(g, tx,
@@ -4054,8 +4067,10 @@ static void ghostSettle(int g)
         if (d >= 2 * R) continue;
         if (d < 0.01f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
         b[k].x = b[g].x + dx / d * (2 * R + 0.5f); b[k].y = b[g].y + dy / d * (2 * R + 0.5f);
-        if (b[k].x < TX0 + R) b[k].x = TX0 + R; if (b[k].x > TX1 - R) b[k].x = TX1 - R;
-        if (b[k].y < TY0 + R) b[k].y = TY0 + R; if (b[k].y > TY1 - R) b[k].y = TY1 - R;
+        if (b[k].x < TX0 + R) b[k].x = TX0 + R;
+        if (b[k].x > TX1 - R) b[k].x = TX1 - R;
+        if (b[k].y < TY0 + R) b[k].y = TY0 + R;
+        if (b[k].y > TY1 - R) b[k].y = TY1 - R;
     }
 }
 
@@ -4164,7 +4179,8 @@ static int pathClear(float x1, float y1, float x2, float y2, int ignore)
         float t, px, py, ex, ey;
         if (!b[i].in || i == ignore) continue;
         t = l2 > 0 ? ((b[i].x-x1)*dx + (b[i].y-y1)*dy) / l2 : 0;
-        if (t < 0) t = 0; if (t > 1) t = 1;
+        if (t < 0) t = 0;
+        if (t > 1) t = 1;
         px = x1 + dx*t; py = y1 + dy*t;
         ex = b[i].x - px; ey = b[i].y - py;
         if (ex*ex + ey*ey < (2*R-1)*(2*R-1)) return 0;
@@ -6197,7 +6213,7 @@ static void drawTable(void)
     tableDeco(2, T);
 }
 
-static void thick(float x1, float y1, float x2, float y2, u64 c)
+static void __attribute__((unused)) thick(float x1, float y1, float x2, float y2, u64 c)
 {
     float dx = x2 - x1, dy = y2 - y1, l = sqrtf(dx*dx + dy*dy), nx, ny;
     if (l < 0.01f) return;
@@ -6282,7 +6298,7 @@ static float castRay(float cx, float cy, float dx, float dy, int ignore, int *hi
     return tmin;
 }
 
-static int nearPocket(float x, float y)
+static int __attribute__((unused)) nearPocket(float x, float y)
 {
     int k;
     for (k = 0; k < 6; k++) {
@@ -6294,7 +6310,7 @@ static int nearPocket(float x, float y)
 
 /* a bola alvo, saindo de (x,y) na direcao (nx,ny), chega numa cacapa sem nada no meio?
    devolve o indice da cacapa (ou -1) e a distancia ate o centro dela em *len */
-static int pocketPath(float x, float y, float nx, float ny, int ignore, float *len)
+static int __attribute__((unused)) pocketPath(float x, float y, float nx, float ny, int ignore, float *len)
 {
     int k, i, best = -1;
     float bt = 1e9f;
@@ -6371,7 +6387,7 @@ static void drawGuide(void)
         if (hit > 0) {
             float nx = b[hit].x - gx, ny = b[hit].y - gy, nl = sqrtf(nx*nx + ny*ny);
             float dot, tx, ty, tl, L, tmax;
-            int h2, w2, pk, pkp;
+            int h2, w2, pkp;
             float pl = 0.0f;
             if (nl < 0.01f) return;
             nx /= nl; ny /= nl;
@@ -6787,7 +6803,7 @@ static void cham(float x1, float y1, float x2, float y2, float c, u64 col)
 /* caixa do HUD: sombra, borda, vidro escuro em degrade, brilho no topo e cantos chanfrados */
 static void hbox(float x1, float y1, float x2, float y2, u64 border, u64 fill)
 {
-    float c = 4.0f, h = y2 - y1;
+    float c = 4.0f;
     int k;
     cham(x1 - 1.0f, y1 - 1.0f, x2 + 3.0f, y2 + 3.0f, c + 1.0f, GS_SETREG_RGBAQ(0, 0, 0, 0x14, 0x00));
     cham(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, c + 1.5f, border);
@@ -6981,7 +6997,8 @@ static void drawPlayerPanel(int pl)
         float fr = (float)turnT / (float)(TIME_SEC[timeSel] * 60);
         char tb[8];
         u64 tcol = sec <= 5 ? ((menuT / 8) & 1 ? COL(255,90,80) : COL(255,160,140)) : COL(255,255,255);
-        if (fr < 0) fr = 0; if (fr > 1) fr = 1;
+        if (fr < 0) fr = 0;
+        if (fr > 1) fr = 1;
         sprintf(tb, "%dS", sec);
         text(c1 - tw(0.4f, tb), y1 + 5, 0.4f, tcol, tb);
         rect(x1 + 4, y2 - 4, x2 - 4, y2 - 1, CA(40, 44, 56, 0x90));
@@ -7628,7 +7645,8 @@ static void drawMeu(void)
     case 6: POLY(mcor(2), 0, -11.5f, 0.0f, -11.0f, -10.0f, -6.0f, -15.0f, 0.0f, -16.0f, 6.0f, -15.0f, 11.0f, -10.0f, 11.5f, 0.0f, 8.0f, -7.0f, -8.0f, -7.0f);  /* capacete */
             lB(0.0f, -16.0f, 0.0f, -7.0f, 2.0f, WH); break;
     case 7: for (k = -4; k < 4; k++) lB(k * 2.5f, -18.0f - 0.18f * (16 - k * k), (k + 1) * 2.5f, -18.0f - 0.18f * (16 - (k + 1) * (k + 1)), 1.6f, GOLD);       /* aureola */
-            for (k = -4; k < 4; k++) lB(k * 2.5f, -18.0f + 0.18f * (16 - k * k), (k + 1) * 2.5f, -18.0f + 0.18f * (16 - (k + 1) * (k + 1)), 1.6f, GOLD); break;
+            for (k = -4; k < 4; k++) lB(k * 2.5f, -18.0f + 0.18f * (16 - k * k), (k + 1) * 2.5f, -18.0f + 0.18f * (16 - (k + 1) * (k + 1)), 1.6f, GOLD);
+            break;
     case 1: POLY(hc, 0, -10.0f, -6.0f, -8.0f, -13.0f, 0.0f, -15.5f, 8.0f, -13.0f, 10.0f, -6.0f);                        /* bone */
             lE(6.0f, -6.4f, 9.0f, 1.8f, rdk(hc, 0.75f)); break;
     case 2: lE(0.0f, -8.0f, 13.0f, 2.2f, hc); POLY(hc, 0, -8.0f, -8.5f, -8.0f, -23.0f, 8.0f, -23.0f, 8.0f, -8.5f);      /* cartola */
@@ -9391,7 +9409,7 @@ static void ligaNum(float xr, float y, int v, u64 c)  /* numero alinhado a direi
 static void drawLigaOverlay(void)
 {
     char buf[128];
-    int i, ord[LG_N], R = lgRounds();
+    int i, ord[LG_N], NR = lgRounds();
     if (!lgShow || overT <= 75) return;
     rect(0, 0, 640, 448, COL(8, 34, 24));
     rect(0, 0, 640, 40, COL(14, 80, 44));
@@ -9412,7 +9430,7 @@ static void drawLigaOverlay(void)
         runCenter(400.0f, 0.32f, COL(200, 215, 205), lgHave ? "ESQUERDA/DIREITA ESCOLHE   X COMECA   O VOLTA" : "ESQUERDA/DIREITA ESCOLHE   X COMECA   O SAI");
         return;
     }
-    sprintf(buf, "TEMPORADA %d   RODADA %d/%d", lg.season, lg.round < R ? lg.round + 1 : R, R);
+    sprintf(buf, "TEMPORADA %d   RODADA %d/%d", lg.season, lg.round < NR ? lg.round + 1 : NR, NR);
     runCenter(48.0f, 0.32f, COL(210, 235, 215), buf);
     ligaOrder(ord);
     if (lgScr == LS_HUB) {
@@ -12810,8 +12828,14 @@ int main(int argc, char *argv[])
                 if (fabsf(stX[1]) + fabsf(stY[1]) > fabsf(jx) + fabsf(jy))   { jx = stX[1]; jy = stY[1]; }
                 if (fabsf(rsX[1]) + fabsf(rsY[1]) > fabsf(kx) + fabsf(ky)) { kx = rsX[1]; ky = rsY[1]; }
             }
-            if (jx > 1.0f) jx = 1.0f; if (jx < -1.0f) jx = -1.0f; if (jy > 1.0f) jy = 1.0f; if (jy < -1.0f) jy = -1.0f;
-            if (kx > 1.0f) kx = 1.0f; if (kx < -1.0f) kx = -1.0f; if (ky > 1.0f) ky = 1.0f; if (ky < -1.0f) ky = -1.0f;
+            if (jx > 1.0f) jx = 1.0f;
+            if (jx < -1.0f) jx = -1.0f;
+            if (jy > 1.0f) jy = 1.0f;
+            if (jy < -1.0f) jy = -1.0f;
+            if (kx > 1.0f) kx = 1.0f;
+            if (kx < -1.0f) kx = -1.0f;
+            if (ky > 1.0f) ky = 1.0f;
+            if (ky < -1.0f) ky = -1.0f;
             {   /* fora da mira e da bola na mao o stick vira direcional (histerese: liga em 0.6, so desliga abaixo de 0.45 = nao pisca) */
                 static u32 sd;
                 if (paused || (state != S_AIM && state != S_PLACE)) {
