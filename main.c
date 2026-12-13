@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 #include "music.h"
 
 #define R     8.5f                       /* raio das bolas (original 8): bolas um pouco maiores */
@@ -89,6 +90,7 @@ static int tAbil;                                 /* regra do torneio: 1 = com h
 static int tourney, tRound, tOpp, tPM, tRes, tChamp;   /* tRes: 0 antes da partida, 1 avancou, 2 eliminado, 3 campeao */
 static int tSlot[5][16], tChar[16];                    /* tSlot[rodada][posicao] = competidor (0 = voce, -1 = ainda nao definido) */
 static char tName[16][24];
+#define TAB_FINAL 5                              /* mesa especial da final do torneio (indice em TABLES: 5 = PRETA OURO, com efeitos extras na final) */
 static int tBig = 1, tN = 16, tRounds = 4, tNewPrize;     /* tBig: 1 = comeca nas OITAVAS (16 jogadores), 0 = nas QUARTAS (8). tN/tRounds: jogadores e fases da chave atual. tNewPrize: ganhou a moldura e o titulo agora */
 static int tDuo, tSeat;                                 /* tDuo: amigo no torneio (competidor 1). tSeat: competidor sentado no lugar 0 da partida atual */
 static int tCue[2];                                     /* taco de cada jogador humano no torneio */
@@ -2238,10 +2240,59 @@ static float cueBarSpeed(int c)   { return 0.026f - 0.00016f * CUES[c].ctl; }
 static float cueVSpin(int c)      { return 0.30f + 0.0050f * CUES[c].effect; }   /* forca do rola/puxa */
 static float cueJumpMul(int c)    { return 0.80f + 0.0040f * CUES[c].effect; }   /* altura do pulo */
 
+/* ---- ALEATORIEDADE DA QUEBRA: semente nova a cada partida, triangulo embaralhado e levemente solto ---- */
+static float rndSym(void) { return ((int)(rnd() % 2001) - 1000) / 1000.0f; }   /* -1..1 */
+static float rnd01(void)  { return (float)(rnd() % 1001) / 1000.0f; }            /* 0..1 */
+static void reseedRack(void)
+{
+#ifdef _EE
+    unsigned int t;
+    __asm__ __volatile__("mfc0 %0, $9" : "=r"(t));      /* contador de ciclos do EE: muda a cada instante */
+    rs ^= t * 2654435761u;
+#else
+    rs ^= (unsigned int)time(NULL) * 2654435761u;
+#endif
+    if (rs == 0) rs = 2463534242u;
+    rnd(); rnd(); rnd(); rnd();
+}
+
+/* deixa o triangulo "de verdade": folga aleatoria entre as bolas (rack mais solto ou mais apertado),
+   pequeno desvio em cada bola e a branca nunca sai exatamente do mesmo ponto */
+static void rackLoosen(void)
+{
+    int i;
+    float gx = rnd01() * 0.12f, gy = rnd01() * 0.12f;
+    for (i = 1; i < 16; i++) {
+        if (!b[i].in) continue;
+        b[i].x += (b[i].x - FOOTX) * (gx / (R * 1.76f));
+        b[i].y += (b[i].y - TCY)   * (gy / (2.0f * R + 0.4f));
+        b[i].x += rndSym() * 0.08f;
+        b[i].y += rndSym() * 0.08f;
+    }
+    b[0].x = HEADX + rndSym() * 2.0f;
+    b[0].y = TCY   + rndSym() * 2.5f;
+}
+
+/* embaralha o triangulo: bola 1 na ponta e a 8 no centro (como antes); uma lisa e uma listrada nos cantos de tras;
+   o resto em ordem aleatoria */
+static void rackShuffle(int order[15])
+{
+    int pool[13], n = 0, i, j, t, cA = -1, cB = -1, wantSolid = (int)(rnd() & 1);
+    static const int rest[11] = { 1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13 };
+    for (i = 2; i <= 7; i++)  pool[n++] = i;
+    for (i = 9; i <= 15; i++) pool[n++] = i;
+    for (i = n - 1; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    for (i = 0; i < n; i++) if ((pool[i] <= 7) == (wantSolid != 0)) { cA = pool[i]; break; }
+    for (i = 0; i < n; i++) if ((pool[i] <= 7) != (wantSolid != 0)) { cB = pool[i]; break; }
+    order[0] = 1; order[4] = 8; order[10] = cA; order[14] = cB;
+    for (i = 0, j = 0; i < n; i++) if (pool[i] != cA && pool[i] != cB) order[rest[j++]] = pool[i];
+}
+
 static void rack(void)
 {
-    static const int order[15] = {1,9,2,10,8,3,11,4,12,5,13,6,14,7,15};
+    int order[15] = {1,9,2,10,8,3,11,4,12,5,13,6,14,7,15};
     int i, r, c, k = 0;
+    rackShuffle(order);
     memset(fallT, 0, sizeof(fallT));
     for (i = 0; i < 16; i++) { b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; b[i].in = 1; resetOrient(i); }
     b[0].x = HEADX; b[0].y = TCY;
@@ -2251,6 +2302,7 @@ static void rack(void)
             b[id].x = FOOTX + r * (R * 1.76f);
             b[id].y = TCY + (c - r * 0.5f) * (2 * R + 0.4f);
         }
+    rackLoosen();
 }
 
 /* posicoes iniciais da sinuca brasileira (mesa real): cada cor com 2 bolas coladas no meio da sua
@@ -2287,8 +2339,9 @@ static void rackBR(void)
 /* PAR OU IMPAR: 14 bolas (2 a 15) no triangulo; so falta um lugar no canto de tras (a bola 1 nao existe) */
 static void rackPI(void)
 {
-    static const int order[14] = { 2,3,4,5,6,7,8,9,10,11,12,13,14,15 };
+    int order[14] = { 2,3,4,5,6,7,8,9,10,11,12,13,14,15 };
     int i, r, c, k = 0;
+    for (i = 13; i > 1; i--) { int j = 1 + (int)(rnd() % (unsigned)i), t = order[i]; order[i] = order[j]; order[j] = t; }   /* a bola 2 fica na ponta */
     memset(fallT, 0, sizeof(fallT));
     for (i = 0; i < 16; i++) { b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; b[i].in = 0; resetOrient(i); }
     b[0].in = 1; b[0].x = HEADX; b[0].y = TCY;
@@ -2299,15 +2352,21 @@ static void rackPI(void)
             b[id].x = FOOTX + r * (R * 1.76f);
             b[id].y = TCY + (c - r * 0.5f) * (2 * R + 0.4f);
         }
+    rackLoosen();
 }
 
 /* BOLA 8 MINI: 3 lisas, 3 listradas e a 8 (no meio) num triangulo pequeno */
 static void rackMini(void)
 {
-    static const int ids[7] = { 1, 9, 2, 10, 8, 3, 11 };
+    int ids[7] = { 1, 9, 2, 10, 8, 3, 11 };
     static const int pr[7] = { 0, 1, 1, 2, 2, 2, 3 }, pc[7] = { 0, 0, 1, 0, 1, 2, 1 };
     int i, n = (gmode == GM_DUEL) ? 5 : 7;                  /* duelo: 2 lisas, 2 listradas e a 8 */
     rack();
+    {   /* embaralha as bolas que nao sao a da ponta (1) nem a 8 do centro */
+        static const int sl7[5] = { 1, 2, 3, 5, 6 }, sl5[3] = { 1, 2, 3 };
+        const int *sl = (n == 7) ? sl7 : sl5; int ns = (n == 7) ? 5 : 3, q;
+        for (q = ns - 1; q > 0; q--) { int j = (int)(rnd() % (unsigned)(q + 1)), t = ids[sl[q]]; ids[sl[q]] = ids[sl[j]]; ids[sl[j]] = t; }
+    }
     for (i = 1; i < 16; i++) b[i].in = 0;
     for (i = 0; i < n; i++) {
         int id = ids[i];
@@ -2315,6 +2374,7 @@ static void rackMini(void)
         b[id].x = FOOTX + pr[i] * (R * 1.76f);
         b[id].y = TCY + (pc[i] - pr[i] * 0.5f) * (2 * R + 0.4f);
     }
+    rackLoosen();
 }
 
 static int piFirst;                                  /* PAR OU IMPAR: a tacada de quebra ainda nao foi dada (nela nao ha falta por bola errada) */
@@ -2323,6 +2383,7 @@ static void newGame(int m)
 {
     char buf[40];
     mode = m;
+    reseedRack();                                    /* semente nova: cada quebra sai diferente */
     piFirst = (gmode == GM_PARIMPAR);
     if (gmode == GM_BR) { rackBR(); grp[0] = 0; grp[1] = 1; }
     else if (gmode == GM_PARIMPAR) { rackPI(); grp[0] = 0; grp[1] = 1; }
@@ -2555,6 +2616,10 @@ static void shoot(float p)
         a += dev * miss;
         chalk[cur] -= 0.035f + 0.03f * fabsf(spinSel) + 0.02f * fabsf(spinV) + (jumpArm ? 0.03f : 0.0f);   /* gasta devagar: ~28 tacadas normais */
         if (chalk[cur] < 0.0f) chalk[cur] = 0.0f;
+    }
+    if (breakShot) {                                  /* quebra: ninguem acerta o triangulo sempre no mesmo ponto nem com a mesma forca */
+        a += rndSym() * 0.010f;                       /* ~0,6 grau de desvio */
+        p *= 1.0f - rnd01() * 0.04f;                  /* 96% a 100% da forca marcada */
     }
     if (cursedNow && !isBot() && (int)(rnd() % 100) < CURSE_FAIL) {   /* MALDICAO: a forca falha (marcou 100, sai 10) */
         p *= 0.10f; setmsg("MALDICAO! A FORCA FALHOU");
@@ -5139,6 +5204,58 @@ static void tableDecoPool(int stage)
     }
 }
 
+static void star4(float x, float y, float r, u64 c);
+/* MESA DA FINAL (PRETA OURO na final do torneio): luzes de ouro correndo na moldura, estrelas nos cantos, raios de sol girando,
+   aneis que se expandem, brilhos subindo no feltro e cacapas douradas pulsando */
+static void tableDecoFinal(int stage, int mt)
+{
+    int k;
+    float t = mt * 0.02f;
+    if (stage == 0) {
+        const int N = 96;
+        float W = TX1 - TX0 + 52, H = TY1 - TY0 + 52, L = 2 * (W + H);
+        for (k = 0; k < N; k++) {                          /* luzes de ouro correndo em volta da mesa */
+            float s = k * L / N, px, py, pulse;
+            int a;
+            if (s < W)              { px = TX0 - 26 + s;            py = TY0 - 26; }
+            else if (s < W + H)     { px = TX1 + 26;                py = TY0 - 26 + (s - W); }
+            else if (s < 2*W + H)   { px = TX1 + 26 - (s - W - H);  py = TY1 + 26; }
+            else                    { px = TX0 - 26;                py = TY1 + 26 - (s - 2*W - H); }
+            pulse = 0.5f + 0.5f * sinf(mt * 0.10f - k * 0.30f);
+            a = 0x40 + (int)(0x90 * pulse);
+            discN(px, py, 4.0f, CA(255, 200, 70, 0x18), 8);
+            rect(px - 1.5f, py - 1.5f, px + 1.5f, py + 1.5f, CA(255, 225 + (int)(30 * pulse), 110, a));
+        }
+        for (k = 0; k < 4; k++) {                          /* estrelas grandes nos cantos */
+            float cx = (k & 1) ? TX1 + 22 : TX0 - 22, cy = (k & 2) ? TY1 + 22 : TY0 - 22;
+            float p = 0.5f + 0.5f * sinf(mt * 0.09f + k * 1.6f);
+            star4(cx, cy, 7.0f + 5.0f * p, CA(255, 245, 170, 0xb0 + (int)(0x40 * p)));
+        }
+    } else if (stage == 1) {
+        for (k = 0; k < 12; k++) {                         /* raios de sol girando devagar no centro */
+            float a0 = t * 0.35f + k * 0.5235988f, a1 = a0 + 0.17f, rr = 118.0f;
+            tri(TCX, TCY, TCX + cosf(a0) * rr, TCY + sinf(a0) * rr, TCX + cosf(a1) * rr, TCY + sinf(a1) * rr, CA(255, 215, 90, 0x0c));
+        }
+        for (k = 0; k < 3; k++) {                          /* aneis de ouro que se expandem e somem */
+            float rr = fmodf(mt * 0.7f + k * 42.0f, 126.0f) + 6.0f;
+            ringN(TCX, TCY, rr, 2.0f, 40, CA(255, 215, 90, 0x50 - (int)(0x40 * rr / 132.0f)));
+        }
+        star4(TCX, TCY, 16.0f + 4.0f * sinf(mt * 0.06f), CA(255, 235, 140, 0x28));
+        for (k = 0; k < 36; k++) {                         /* brilhos dourados subindo e piscando */
+            float sx = TX0 + 10.0f + fmodf(k * 137.5f, 484.0f);
+            float sy = TY1 - 8.0f - fmodf(mt * 0.35f + k * 53.0f, (TY1 - TY0) - 16.0f);
+            float tw2 = 0.5f + 0.5f * sinf(mt * 0.09f + k * 1.9f);
+            star4(sx, sy, 1.5f + 2.5f * tw2, CA(255, 240, 160, 0x30 + (int)(0x70 * tw2)));
+        }
+    } else {
+        for (k = 0; k < 6; k++) {                          /* cacapas douradas pulsando */
+            float p = 0.5f + 0.5f * sinf(mt * 0.10f + k * 1.1f);
+            discN(PX[k], PY[k], PR[k] + 9.0f, CA(255, 200, 70, 0x12), 14);
+            ring(PX[k], PY[k], PR[k] + 6.0f + p * 2.5f, CA(255, 225, 110, 0x58));
+        }
+    }
+}
+
 static void tableDeco(int stage, const TableDef *T)
 {
     int k;
@@ -5239,6 +5356,7 @@ static void tableDeco(int stage, const TableDef *T)
     } else if (T->style >= 3) {
         tableDecoFx(stage, T->style, mt);
     }
+    if (T->style == 1 && tourney && tRound == tRounds - 1) tableDecoFinal(stage, mt);     /* final do torneio: efeitos extras na PRETA OURO */
 }
 
 /* ---------- previa da mesa (tela de configurar partida) ---------- */
@@ -8182,7 +8300,6 @@ static void cycleChar(int pl, int d)       /* cada jogador usa um personagem dif
 }
 
 /* ---------- torneio mata-mata ---------- */
-#define TAB_FINAL 5                              /* mesa especial da final do torneio (indice em TABLES: 5 = PRETA OURO) */
 static void tourneyNext(void)                    /* escolhe a proxima partida com jogador humano (a que ainda nao tem vencedor) */
 {
     int m, t;
