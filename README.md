@@ -516,3 +516,9 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 - **Visual de jogo nos personagens**: contorno escuro em volta de cada personagem (cartas da escolha, pedestais e retratos da tela de VS), feito desenhando só as formas grandes em cor escura deslocadas nas 4 diagonais antes do personagem (`charOln` e `drawChar()` no `main.c`). As cartas ganharam luz de estúdio vinda de cima e aura em duas camadas na cor da raridade. O contorno fica ligado só nos menus; no jogo o painel dos jogadores continua sem ele, para não pesar. Se o menu ficar lento, ponha `charOln = 0` nas três chamadas.
 - Correção: no corpo inteiro o corte do busto (`CUT_V`) voltou a valer 22; na versão anterior o cowboy e o Grinch ganhavam uma faixa comprida descendo.
 - **Menu de personagens mais leve**: o contorno escuro agora aparece só na carta em foco e nas escolhidas (`CS_OUTLINE_ALL 0` no `main.c`). Com `CS_OUTLINE_ALL 1` todas as cartas ganham contorno, mas o menu pesa mais e, no PS2, quadro lento pode deixar o áudio chiando ou estalando (o som é alimentado a cada quadro pelo `musicUpdate()`).
+
+## Cowboy com braços e personagens mais detalhados
+- **Cowboy**: o colete cobria os braços. Agora os braços são redesenhados por cima do colete (função `armsR()` no `main.c`): mangas arregaçadas, antebraço de pele, pulseira de couro e mãos, em todas as posturas (normal, braços cruzados na carta selecionada, cabisbaixo).
+- **Todos os personagens de corpo inteiro** ganharam mais detalhe nos braços: brilho na manga, dobra do cotovelo, punho/barra da manga, dedos e brilho na mão.
+- Chave `CHAR_DETAIL` (padrão `1`) no `main.c`: ponha `0` para voltar ao visual mais leve se o FPS cair no PS2.
+- Só foi verificada a sintaxe no PC. Não foi compilado nem testado no PS2.

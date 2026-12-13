@@ -6853,6 +6853,41 @@ static void stubble(PRgb sk, int a)                                             
     POLY(ral(rdk(sk, 0.42f), a), 0, -8.4f, 2.0f, -7.8f, 6.0f, -4.8f, 9.8f, 0.0f, 11.3f, 4.8f, 9.8f, 7.8f, 6.0f, 8.4f, 2.0f, 4.5f, 5.0f, 0.0f, 3.8f, -4.5f, 5.0f);
 }
 
+/* ---- bracos (corpo inteiro). rolled=1: manga arregacada (antebraco de pele). Com CHAR_DETAIL: punho, dobra do cotovelo, brilho e dedos ---- */
+#ifndef CHAR_DETAIL
+#define CHAR_DETAIL 1                                                              /* 1 = mais detalhes nos personagens; 0 = visual mais leve */
+#endif
+static void armsR(PRgb top, PRgb topD, PRgb skin, float bb, int rolled)
+{
+    int k;
+    float shy = 17.0f + cSh;
+    if (!cFull) return;
+    for (k = -1; k <= 1; k += 2) {
+        float sx = k * 17.6f * bb, sy = shy + 3.0f, ex, ey, hx, hh;
+        PRgb ac = bArmOn ? bArm : top, fc = rolled ? rdk(skin, 0.94f) : (bArmOn ? ac : rmix(top, topD, 0.35f));
+        if (cMood == 1) { ex = k * 19.5f * bb; ey = 37.0f; hx = -k * 6.0f; hh = 33.0f + (k > 0 ? 3.0f : 0.0f); }
+        else if (cMood == 2) { ex = k * 19.0f * bb; ey = 38.0f; hx = k * 16.0f * bb; hh = 57.0f; }
+        else { ex = k * 20.0f * bb; ey = 38.0f; hx = k * 18.0f * bb; hh = 55.0f; }
+        lB(sx, sy, ex, ey, 7.6f, ac); lD(ex, ey, 3.8f, rolled ? ac : fc);
+        lB(ex, ey, hx, hh, 6.6f, fc);
+#if CHAR_DETAIL
+        {   float dx = hx - ex, dy = hh - ey, L = sqrtf(dx * dx + dy * dy) + 0.001f, ux = dx / L, uy = dy / L;
+            lB(sx - ux * 0.0f + 0.8f * k, sy + 1.0f, ex + 0.8f * k, ey - 1.0f, 1.4f, ral(rmix(ac, PRGB(255, 255, 255), 0.30f), 0x50));      /* luz na manga */
+            lB(ex - ux * 1.5f + 0.6f, ey - uy * 1.5f, ex + ux * 1.5f - 0.6f, ey + uy * 1.5f, 0.7f, ral(rdk(ac, 0.45f), 0x80));               /* dobra do cotovelo */
+            lB(ex + dx * 0.78f - uy * 3.1f, ey + dy * 0.78f + ux * 3.1f, ex + dx * 0.78f + uy * 3.1f, ey + dy * 0.78f - ux * 3.1f, 1.7f, rdk(rolled ? ac : fc, 0.62f));   /* punho */
+            if (rolled) lB(ex + uy * 3.2f, ey - ux * 3.2f, ex - uy * 3.2f, ey + ux * 3.2f, 1.6f, rdk(ac, 0.7f));                              /* barra da manga arregacada */
+        }
+#endif
+        lE(hx, hh + (cMood == 1 ? 0.0f : 2.4f), 2.7f, cMood == 1 ? 2.7f : 3.7f, skin);
+#if CHAR_DETAIL
+        { float hy2 = hh + (cMood == 1 ? 0.0f : 2.4f);
+          lB(hx - 0.9f, hy2 + 0.4f, hx - 0.9f, hy2 + 3.0f, 0.4f, ral(rdk(skin, 0.6f), 0x90));
+          lB(hx + 0.9f, hy2 + 0.4f, hx + 0.9f, hy2 + 3.0f, 0.4f, ral(rdk(skin, 0.6f), 0x90));
+          lE(hx - 0.8f, hy2 - 1.2f, 1.0f, 0.8f, ral(rmix(skin, PRGB(255, 255, 255), 0.4f), 0x70)); }
+#endif
+    }
+}
+
 /* ---- corpo: pescoco, tronco, bracos e pernas, com respiracao e postura (0 normal, 1 confiante: bracos cruzados, 2 cabisbaixo) ---- */
 static PRgb bArm; static int bArmOn;                                               /* bracos de outra cor (ex.: bracos nus) */
 static void bodyR(PRgb top, PRgb topD, PRgb pants, PRgb shoe, PRgb skin, float bulk, int longTop)
@@ -6899,16 +6934,7 @@ static void bodyR(PRgb top, PRgb topD, PRgb pants, PRgb shoe, PRgb skin, float b
         lD(-17.2f * bb, shy + 3.0f, 4.6f, top); lD(17.2f * bb, shy + 3.0f, 4.6f, top);
         (void)longTop;
     }
-    for (k = -1; k <= 1; k += 2) {                                                /* bracos */
-        float sx = k * 17.6f * bb, sy = shy + 3.0f, ex, ey, hx, hh;
-        if (cMood == 1) { ex = k * 19.5f * bb; ey = 37.0f; hx = -k * 6.0f; hh = 33.0f + (k > 0 ? 3.0f : 0.0f); }
-        else if (cMood == 2) { ex = k * 19.0f * bb; ey = 38.0f; hx = k * 16.0f * bb; hh = 57.0f; }
-        else { ex = k * 20.0f * bb; ey = 38.0f; hx = k * 18.0f * bb; hh = 55.0f; }
-        { PRgb ac = bArmOn ? bArm : top;
-        lB(sx, sy, ex, ey, 7.6f, ac); lD(ex, ey, 3.8f, ac);
-        lB(ex, ey, hx, hh, 6.6f, bArmOn ? ac : rmix(top, topD, 0.35f)); }
-        lE(hx, hh + (cMood == 1 ? 0.0f : 2.4f), 2.7f, cMood == 1 ? 2.7f : 3.7f, skin);
-    }
+    armsR(top, topD, skin, bb, 0);
 }
 
 static void personBegin(int full, float cx, float cy, float s, int mood, int t)
@@ -7037,6 +7063,13 @@ static void drawCharRaw(int id, float cx, float cy, float s, int mood, int t, in
         for (k = 0; k < 4 && cFull; k++) { lB(-12.0f, 24.0f + k * 8.0f, 12.0f, 24.0f + k * 8.0f, 0.6f, ral(PRGB(120, 60, 50), 0x50)); }
         POLY(vest, 1, -17.0f, 18.0f, -8.0f, 15.0f, -3.0f, 16.0f, -3.5f, cFull ? 56.0f : CUT_V, -13.5f, cFull ? 56.0f : CUT_V);
         POLY(ral(vestD, 0x70), 1, -17.0f, 18.0f, -8.0f, 15.0f, -4.5f, 17.0f, -7.0f, CUT_V);
+        if (cFull) {   /* bracos por cima do colete: mangas arregacadas, antebraco de pele, luva de couro no punho */
+            armsR(shirt, rdk(shirt, 0.7f), sk, 1.0f, 1);
+            for (k = -1; k <= 1; k += 2) {
+                float cx2 = cMood == 1 ? -k * 6.0f : (cMood == 2 ? k * 16.0f : k * 18.0f), cy2 = cMood == 1 ? 33.0f + (k > 0 ? 3.0f : 0.0f) : (cMood == 2 ? 57.0f : 55.0f);
+                lB(cx2 - k * 0.0f, cy2 - 6.0f, cx2, cy2 - 3.0f, 2.2f, PRGB(88, 58, 34));      /* pulseira de couro */
+            }
+        }
         if (cFull) star4(LX(-10.0f), LY(26.0f), LZ(3.2f), RCOL(GOLD));
         if (full) { lR(-13.5f, 54.0f, 13.5f, 57.5f, LEA); lR(-3.4f, 53.4f, 3.4f, 58.2f, GOLD); lR(14.0f, 56.0f, 21.0f, 71.0f, PRGB(88, 58, 34)); lR(16.0f, 52.0f, 19.5f, 57.0f, PRGB(50, 40, 34)); }
         POLY(PRGB(156, 44, 44), 0, -8.5f, 12.0f, 8.5f, 12.0f, 3.0f, 21.0f, 0.0f, 23.0f, -3.0f, 21.0f);       /* lenco no pescoco */
