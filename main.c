@@ -8436,11 +8436,18 @@ static void menuIcon(int k, float cx, float cy, float s, int hot)
     u64 gd = hot ? COL(255,215,70) : COL(160,168,182);
     int q;
     switch (k) {
-    case 7: {                                            /* SINUCA RUN: duas cartas e uma moeda */
-        cham(cx - 16*s, cy - 13*s, cx + 4*s, cy + 14*s, 3*s, hot ? COL(120,70,200) : COL(80,84,110));
-        cham(cx - 4*s, cy - 15*s, cx + 16*s, cy + 12*s, 3*s, hot ? COL(250,245,255) : COL(170,176,190));
-        discN(cx + 6*s, cy - 2*s, 5.5f*s, hot ? COL(255,190,40) : COL(120,126,140), 14);
-        discN(cx + 6*s, cy - 2*s, 2.5f*s, hot ? COL(255,235,150) : COL(150,156,170), 10);
+    case 7: {                                            /* SINUCA RUN: leque de 3 cartas com uma moeda */
+        static const float AN[3] = { -0.30f, 0.30f, 0.0f };
+        int qi;
+        for (qi = 0; qi < 3; qi++) {
+            float a = AN[qi], ca = cosf(a), sa = sinf(a), hw = 10.5f * s, hh = 15.0f * s;
+            float px = cx + (qi == 0 ? -7.0f : (qi == 1 ? 7.0f : 0.0f)) * s, py = cy + (qi == 2 ? 0.0f : 2.0f * s);
+            u64 cc = qi == 2 ? (hot ? COL(250,245,255) : COL(170,176,190)) : (qi == 0 ? (hot ? COL(120,70,200) : COL(80,84,110)) : (hot ? COL(60,170,190) : COL(80,100,110)));
+            quad(px - hw * ca + hh * sa, py - hw * sa - hh * ca, px + hw * ca + hh * sa, py + hw * sa - hh * ca,
+                 px + hw * ca - hh * sa, py + hw * sa + hh * ca, px - hw * ca - hh * sa, py - hw * sa + hh * ca, cc);
+        }
+        discN(cx, cy, 5.5f*s, hot ? COL(255,190,40) : COL(120,126,140), 14);
+        discN(cx, cy, 2.5f*s, hot ? COL(255,235,150) : COL(150,156,170), 10);
         break; }
     case 0:                                              /* treino: alvo */
         discN(cx, cy, 14*s, hot ? COL(240,240,245) : COL(150,152,160), 22);
@@ -10582,11 +10589,19 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     if (it == 6) {                                                                              /* icone: bonequinho */
         discN(cx, y + h * 0.24f, sel ? 11.0f : 10.0f, COL(255, 214, 70), 16);
         cham(cx - 15.0f, y + h * 0.35f, cx + 15.0f, y + h * 0.50f, 7.0f, COL(255, 214, 70));
-    } else menuIcon(it, cx, y + h * 0.32f, sel ? 1.5f : 1.3f, 1);
-    y1 = y + h * 0.58f;
-    textCF(cx + 1.5f, y1 + 2.0f, 0.46f, CA(0, 0, 0, 0x70), L1[it], w - 14.0f);
-    textCF(cx, y1, 0.46f, COL(255, 255, 255), L1[it], w - 14.0f);
-    textCF(cx, y1 + 22.0f, 0.3f, COL(235, 245, 255), L2[it], w - 12.0f);
+    } else menuIcon(it, cx, y + h * 0.32f, sel ? 1.62f : 1.42f, 1);
+    y1 = y + h * 0.60f;
+    rect(x + 4.0f, y1 - 5.0f, x + w - 4.0f, y1 + 31.0f, CA(0, 0, 0, 0x30));                     /* faixa escura atras do texto */
+    rect(x + 4.0f, y1 - 5.0f, x + w - 4.0f, y1 - 4.0f, CA(255, 255, 255, 0x28));
+    textCF(cx + 1.5f, y1 + 2.0f, 0.40f, CA(0, 0, 0, 0x70), L1[it], w - 10.0f);                  /* titulo: mesma fonte em todos os cartoes */
+    textCF(cx, y1, 0.40f, COL(255, 255, 255), L1[it], w - 10.0f);
+    textCF(cx, y1 + 19.0f, 0.24f, COL(235, 245, 255), L2[it], w - 10.0f);
+    if (it == 7) {                                                                               /* etiqueta NOVO */
+        cham(x + w - 33.0f, y + 6.0f, x + w - 6.0f, y + 19.0f, 3.0f, COL(255, 210, 60));
+        textCF(x + w - 19.5f, y + 8.0f, 0.22f, COL(110, 30, 20), "NOVO", 24.0f);
+    }
+    if (!sel) rect(x + 3.0f, y + 3.0f, x + w - 3.0f, y + h - 3.0f, CA(0, 0, 20, 0x26));         /* os outros cartoes ficam um pouco mais escuros */
+    else tri(cx - 7.0f, y + h + 7.0f, cx + 7.0f, y + h + 7.0f, cx, y + h + 15.0f, COL(255, 225, 90));   /* seta para a caixa de informacoes */
 }
 
 static void drawMenuScreen(void)
@@ -10675,7 +10690,7 @@ static void drawMenuScreen(void)
         static const char *const fl[2] = { "ESCOLHER", "CONFIRMAR" };
         char mb[160];
         int sl, q;
-        const float CW = 70.0f, CG = 6.0f, CY = 138.0f, CH = 122.0f, CX0 = 19.0f;
+        const float CW = 72.0f, CG = 4.0f, CY = 136.0f, CH = 132.0f, CX0 = 18.0f;
 
         for (sl = 0; sl < 8; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
             int it = MENU_ORD[sl];

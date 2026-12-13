@@ -5,6 +5,9 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
+## Cartoes do menu: acabamento (novo)
+Cartoes maiores (72x132, espaco de 4 px), com **titulo na mesma fonte em todos** (antes cada um encolhia de um jeito), faixa escura atras do texto, icones maiores, cartoes nao selecionados um pouco mais escuros, **seta dourada** do selecionado apontando para a caixa de informacoes e etiqueta **NOVO** no SINUCA RUN, que ganhou icone novo (leque de 3 cartas com moeda). Fica em `drawMenuCard()` e no `case 7` de `menuIcon()`.
+
 ## Fundo do menu: BAR DE SINUCA A NOITE (novo)
 O cenario de fundo (`drawBackdropEx()`, usado no menu e nas sub-telas) deixou de ser a cidade ao por do sol e virou um bar: parede de tabuas escuras com rodameio, guirlandas de lampadas quentes nos cantos, neon rosa **SINUCA** e neon ciano **BAR** (esse pisca de vez em quando), duas lampadas verdes de mesa com cone de luz e o feltro agora **verde escuro**, com luz quente por cima. As funcoes antigas `skyCol()` e `palmTree()` ficaram no codigo sem uso.
 
