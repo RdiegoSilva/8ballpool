@@ -23,7 +23,7 @@ static void ligaOpen(void)
     lgSaveGm = gmode; lgSaveLvl = botLevel; lgSaveTab = tableSel; lgSaveOpp = charSel[1]; lgSaveMe = charSel[0]; lgSaveTime = timeSel;
     lgSaveRnd0 = charRand[0]; lgSaveRnd1 = charRand[1]; lgSaved = 1;
     lgHave = ligaLoad();
-    lgOn = 1; lgShow = 1; lgSel = 0; lgNewFmt = 0;
+    lgOn = 1; lgShow = 1; lgSel = (lgHave && lg.done && !cupPend()) ? 5 : 0; lgNewFmt = 0;      /* temporada encerrada: ja cai em NOVA TEMPORADA */
     lgScr = lgHave ? LS_HUB : LS_NEW;
     state = S_OVER; overT = 100;                      /* as telas da liga ficam sobre a tela de fim de partida (sem partida atras) */
 }
@@ -139,7 +139,7 @@ static void ligaInput(unsigned int pressed)
         else if (pressed & (PAD_CIRCLE | PAD_START)) lgScr = LS_HUB;
         return;
     default:
-        if (pressed & (PAD_CROSS | PAD_CIRCLE)) lgScr = LS_HUB;
+        if (pressed & (PAD_CROSS | PAD_CIRCLE)) { lgScr = LS_HUB; if (lg.done && !cupPend()) lgSel = 5; }
         return;
     }
 }
@@ -193,7 +193,7 @@ static void drawLigaOverlay(void)
         if (cupPend() || natPend()) {
             sprintf(buf, "%s: %s x %s", cupTitle(), CHAR_NAME[lg.me], CHAR_NAME[opp]);
             runCenter(90.0f, 0.28f, COL(255, 225, 90), buf);
-        } else if (lg.done) runCenter(90.0f, 0.3f, COL(150, 255, 170), "TEMPORADA ENCERRADA");
+        } else if (lg.done) runCenter(90.0f, 0.28f, COL(150, 255, 170), "TEMPORADA ENCERRADA - ESCOLHA NOVA TEMPORADA PARA JOGAR");
         else if (opp < 0) runCenter(90.0f, 0.3f, COL(200, 225, 205), "NESTA RODADA SEU TIME FOLGA");
         else {
             sprintf(buf, "PROXIMO JOGO: %s x %s  (%s, ESTILO %s)", CHAR_NAME[lg.me], CHAR_NAME[opp], LVL_NAME[lgDiff ? lgDiff - 1 : ligaOppLevel(opp)], STY_NAME[CHAR_STY[opp]]);
