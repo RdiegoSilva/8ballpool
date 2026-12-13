@@ -83,12 +83,13 @@ static float botAng, botPow;
 static char msg[64];
 static int msgTimer;
 
-/* torneio mata-mata: 8 jogadores (quartas, semifinal, final); perdeu, esta fora */
+/* torneio mata-mata: 16 jogadores (oitavas, quartas, semifinal, final) ou 8 (sem as oitavas); perdeu, esta fora */
 static int tTable = -1;                           /* torneio: mesa da partida atual (muda a cada partida) */
 static int tAbil;                                 /* regra do torneio: 1 = com habilidades (voce escolhe o taco), 0 = so taco CLASSICO */
 static int tourney, tRound, tOpp, tPM, tRes, tChamp;   /* tRes: 0 antes da partida, 1 avancou, 2 eliminado, 3 campeao */
-static int tSlot[4][8], tChar[8];                      /* tSlot[rodada][posicao] = competidor (0 = voce, -1 = ainda nao definido) */
-static char tName[8][24];
+static int tSlot[5][16], tChar[16];                    /* tSlot[rodada][posicao] = competidor (0 = voce, -1 = ainda nao definido) */
+static char tName[16][24];
+static int tBig = 1, tN = 16, tRounds = 4, tNewPrize;     /* tBig: 1 = comeca nas OITAVAS (16 jogadores), 0 = nas QUARTAS (8). tN/tRounds: jogadores e fases da chave atual. tNewPrize: ganhou a moldura e o titulo agora */
 static int tDuo, tSeat;                                 /* tDuo: amigo no torneio (competidor 1). tSeat: competidor sentado no lugar 0 da partida atual */
 static int tCue[2];                                     /* taco de cada jogador humano no torneio */
 #define THUM(c) ((c) == 0 || (tDuo && (c) == 1))        /* competidor controlado por gente? */
@@ -140,7 +141,7 @@ static int grinchPend;                                /* poder que o Grinch tem 
 static float fricMul = 1.0f, pockMul = 1.0f, hackPow, fxX, fxY;   /* pockMul: CHAMINE aumenta as cacapas */
 static float hCandAng[10], hCandPow[10], hCandSc[10];   /* HACK: melhores tacadas encontradas (a mais facil primeiro) */
 static int hCandN, hCandI;
-static const char *tRoundName(int r) { return r == 0 ? "QUARTAS DE FINAL" : (r == 1 ? "SEMIFINAL" : "FINAL"); }
+static const char *tRoundName(int r) { int left = tRounds - r; return left >= 4 ? "OITAVAS DE FINAL" : (left == 3 ? "QUARTAS DE FINAL" : (left == 2 ? "SEMIFINAL" : "FINAL")); }
 
 /* animacoes: tacada, barra de forca e bolas caindo na cacapa */
 #define STRIKEN 6             /* frames da tacada (taco indo ate a bola) */
@@ -3110,10 +3111,12 @@ static void endTurn(int foul, int ownPocket)
 }
 
 /* ================= LOJA: moedas, itens e save no memory card ================= */
-#define SH_MAXI 31                                  /* maximo de itens por aba (a posse e um mascara de bits num int: ate 31) */
+#define SH_MAXI 32                                  /* maximo de itens por aba (a posse e um mascara de bits num int: ate 32, use sempre 1u << n) */
+#define MOL_CAMP 19                                 /* moldura CAMPEAO e titulo CAMPEAO DO TORNEIO: liberados ao ganhar um torneio (preco -1 = nao se compra) */
+#define TIT_CAMP 31
 typedef struct { const char *name; int price; const char *desc; } ShopItem;
 static const char *const SH_CATN[SH_CATS] = { "GIZ", "BOLAS", "RASTRO", "CACAPA", "TITULOS", "MOLDURAS" };
-static const int SH_N[SH_CATS] = { 22, 8, 10, 13, 31, 19 };
+static const int SH_N[SH_CATS] = { 22, 8, 10, 13, 32, 20 };
 static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
     { { "AZUL", 0, "O GIZ CLASSICO" }, { "VERDE", 80, "NUVEM DE PO VERDE" }, { "ROSA", 80, "NUVEM DE PO ROSA" },
       { "DOURADO", 200, "PO DOURADO COM BRILHOS" }, { "ROXO MAGICO", 150, "PO MAGICO COM FAISCAS" }, { "ARCO-IRIS", 300, "MUDA DE COR O TEMPO TODO" },
@@ -3152,7 +3155,8 @@ static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
       { "SORTUDO", 120, "ATE A BOLA 8 TE AJUDA" }, { "PROFISSIONAL", 250, "TACADA DE QUEM VIVE DISSO" },
       { "CRAQUE DA MESA", 300, "TODO MUNDO TEM MEDO" }, { "INVICTO", 450, "NINGUEM TE VENCE" },
       { "CAMPEAO", 600, "O MELHOR DO TORNEIO" }, { "REI DO EFEITO", 700, "A BRANCA OBEDECE VOCE" },
-      { "IMBATIVEL", 1000, "O TITULO MAIS RARO DA LOJA" } },
+      { "IMBATIVEL", 1000, "O TITULO MAIS RARO DA LOJA" },
+      { "CAMPEAO DO TORNEIO", -1, "SO QUEM GANHA UM TORNEIO USA" } },
     { { "NENHUMA", 0, "PAINEL SEM MOLDURA" }, { "DOURADA", 150, "MOLDURA DE OURO" }, { "NEON AZUL", 200, "MOLDURA NEON PULSANDO" },
       { "FOGO", 300, "MOLDURA COM CHAMAS" }, { "GELO", 300, "MOLDURA COM GELO" }, { "ARCO-IRIS", 500, "MOLDURA QUE MUDA DE COR" },
       { "ROSA NEON", 200, "NEON ROSA PULSANDO" }, { "VERDE NEON", 200, "NEON VERDE PULSANDO" }, { "ROXA", 350, "FAISCAS MAGICAS CORRENDO" },
@@ -3160,7 +3164,8 @@ static const ShopItem SH_IT[SH_CATS][SH_MAXI] = {
       { "ESTRELAS", 350, "ESTRELINHAS PISCANDO" }, { "ELETRICA", 450, "RAIOS CORRENDO NA BORDA" },
       { "SANGUE", 450, "PINGOS DE SANGUE ESCORRENDO" }, { "PRATA", 500, "METAL COM BRILHO CORRENDO" },
       { "LARANJA NEON", 200, "NEON LARANJA PULSANDO" }, { "CIANO NEON", 200, "NEON CIANO PULSANDO" },
-      { "DIAMANTE", 600, "BRILHOS DE DIAMANTE CORRENDO" }, { "VENENO", 450, "GOTAS VERDES ESCORRENDO" } },
+      { "DIAMANTE", 600, "BRILHOS DE DIAMANTE CORRENDO" }, { "VENENO", 450, "GOTAS VERDES ESCORRENDO" },
+      { "CAMPEAO", -1, "OURO DE CAMPEAO (GANHE UM TORNEIO)" } },
 };
 
 #if USE_MEMCARD
@@ -3305,7 +3310,7 @@ static void shopInit(void)
 static int prizeWin(void)
 {
     if (tourney && tSeat) return 0;                     /* partida do amigo contra o BOT: sem moedas do jogador 1 */
-    if (mode == 0) return tourney ? (tRound == 2 ? 200 : 60) : 25 + 15 * botLevel;
+    if (mode == 0) return tourney ? (tRound == tRounds - 1 ? 200 : 60) : 25 + 15 * botLevel;
     return 15;
 }
 
@@ -6460,7 +6465,8 @@ static void drawScoreBoard(void)
     frameR(293, 7, 347, 45, 1.0f, CA(226, 172, 44, 0x38));
     rect(300, 5, 340, 7, tourney ? CA(255, 215, 60, 0x50) : CA(255, 235, 150, 0x30));
     if (tourney) {                                       /* torneio: mostra a fase em vez do placar */
-        const char *rn = tRound == 0 ? "QUARTAS" : (tRound == 1 ? "SEMI" : "FINAL");
+        int left = tRounds - tRound;
+        const char *rn = left >= 4 ? "OITAVAS" : (left == 3 ? "QUARTAS" : (left == 2 ? "SEMI" : "FINAL"));
         text(320 - tw(0.26f, "TORNEIO") * 0.5f, 11, 0.26f, COL(255,215,70), "TORNEIO");
         text(320 - tw(0.34f, rn) * 0.5f, 27, 0.34f, COL(255,235,110), rn);
         return;
@@ -7990,7 +7996,7 @@ static void drawOverScreen(void)
     float cxs[2] = { 160.0f, 480.0f }, wx = cxs[w], jump = (0.5f + 0.5f * sinf(tt * 0.05f)) * 2.0f * ent;
     int *ws = mode == 0 ? winsBot : winsVs;
     const char *hint = tourney ? "X: CONTINUAR" : "X: REVANCHE   START: MENU";
-    const char *tit = (tourney && tRound == 2 && (w == 0 || mode == 1)) ? "CAMPEAO" : "VENCEDOR";
+    const char *tit = (tourney && tRound == tRounds - 1 && (w == 0 || mode == 1)) ? "CAMPEAO" : "VENCEDOR";
     int gv = (charSel[w] == 16);                         /* coveiro venceu */
     char buf[64];
 
@@ -8081,7 +8087,7 @@ static void drawOverScreen(void)
 }
 
 /* ---------- configuracao da partida e nome do jogador 2 ---------- */
-enum { SR_OPP, SR_LVL, SR_TIME, SR_MODE, SR_TABLE, SR_BALLS, SR_C0, SR_C1, SR_CH0, SR_CH1, SR_WB, SR_GD, SR_GO, SR_NEXT, SR_ABIL, SR_TAUTO, SR_RPL, SR_CLS, SR_TFR, NSR };
+enum { SR_OPP, SR_LVL, SR_TIME, SR_MODE, SR_TABLE, SR_BALLS, SR_C0, SR_C1, SR_CH0, SR_CH1, SR_WB, SR_GD, SR_GO, SR_NEXT, SR_ABIL, SR_TAUTO, SR_RPL, SR_CLS, SR_TFR, SR_TSZ, NSR };
 #define SOLO ((tourney && !tDuo) || training)          /* so um jogador escolhe personagem (torneio e treino) */
 #define NSTEPS 4                          /* configurar partida em etapas: 0 partida, 1 personagens, 2 mesa e bolas, 3 bola branca e guia */
 static int setStep;
@@ -8096,7 +8102,7 @@ static int setRows(int *v)                 /* linhas visiveis da etapa atual */
     switch (setStep) {
     case 0:
         if (!tourney && !training) v[n++] = SR_OPP;
-        if (tourney) v[n++] = SR_TFR;
+        if (tourney) { v[n++] = SR_TFR; v[n++] = SR_TSZ; }
         if (oppSel == 0 && !training) v[n++] = SR_LVL;
         if (oppSel == 1 || tourney) v[n++] = SR_TIME;                          /* tempo: versus e torneio */
         if (!training) { v[n++] = SR_ABIL; v[n++] = SR_CLS; }                  /* habilidades e so taco padrao: BOT, versus e torneio */
@@ -8176,17 +8182,19 @@ static void cycleChar(int pl, int d)       /* cada jogador usa um personagem dif
 }
 
 /* ---------- torneio mata-mata ---------- */
+#define TAB_FINAL 5                              /* mesa especial da final do torneio (indice em TABLES: 5 = PRETA OURO) */
 static void tourneyNext(void)                    /* escolhe a proxima partida com jogador humano (a que ainda nao tem vencedor) */
 {
     int m, t;
-    for (m = 0; m < (8 >> tRound) / 2; m++) {
+    for (m = 0; m < (tN >> tRound) / 2; m++) {
         int a = tSlot[tRound][2 * m], c = tSlot[tRound][2 * m + 1];
         if (tSlot[tRound + 1][m] >= 0 || !(THUM(a) || THUM(c))) continue;
         tPM = m;
         if (THUM(a) && THUM(c))  { tSeat = 0; tOpp = 1; }          /* voce contra o amigo */
         else if (THUM(a))        { tSeat = a; tOpp = c; }
         else                     { tSeat = c; tOpp = a; }
-        do { t = (int)(rnd() % NTABLES); } while (t == tTable);    /* a mesa muda a cada partida do torneio */
+        if (tRound == tRounds - 1) t = TAB_FINAL;                  /* a final sempre usa a mesa especial */
+        else do { t = (int)(rnd() % NTABLES); } while (t == tTable || t == TAB_FINAL);   /* a mesa muda a cada partida; a da final fica so para a final */
         tTable = t;
         return;
     }
@@ -8195,15 +8203,23 @@ static void tourneyNext(void)                    /* escolhe a proxima partida co
 static int tourneyPending(void)                  /* ainda falta partida de jogador humano nesta rodada? */
 {
     int m;
-    for (m = 0; m < (8 >> tRound) / 2; m++)
+    for (m = 0; m < (tN >> tRound) / 2; m++)
         if (tSlot[tRound + 1][m] < 0) return 1;
     return 0;
+}
+
+static int tRoundDone(int r)                     /* todos os jogos da fase r ja acabaram? (so entao o chaveamento mostra os resultados dela) */
+{
+    int m;
+    for (m = 0; m < (tN >> r) / 2; m++)
+        if (tSlot[r + 1][m] < 0) return 0;
+    return 1;
 }
 
 static void tourneyPrepare(void)                 /* simula as partidas so de BOTs da rodada e marca a proxima dos jogadores */
 {
     int m;
-    for (m = 0; m < (8 >> tRound) / 2; m++) {
+    for (m = 0; m < (tN >> tRound) / 2; m++) {
         int a = tSlot[tRound][2 * m], c = tSlot[tRound][2 * m + 1];
         if (!THUM(a) && !THUM(c)) tSlot[tRound + 1][m] = (rnd() & 1) ? a : c;
     }
@@ -8212,18 +8228,19 @@ static void tourneyPrepare(void)                 /* simula as partidas so de BOT
 
 static void tourneyBegin(void)                   /* sorteia personagens e chaves */
 {
-    int i, j, t, n = 0, ids[NCHARS], ord[8], nh = tDuo ? 2 : 1;
-    for (i = 0; i < 4; i++) for (j = 0; j < 8; j++) tSlot[i][j] = -1;
+    int i, j, t, n = 0, ids[NCHARS], ord[16], nh = tDuo ? 2 : 1;
+    tN = tBig ? 16 : 8; tRounds = tBig ? 4 : 3; tNewPrize = 0;
+    for (i = 0; i < 5; i++) for (j = 0; j < 16; j++) tSlot[i][j] = -1;
     for (i = 0; i < NCHARS; i++) if (i != CH_MEU && i != charSel[0] && !(tDuo && i == charSel[1])) ids[n++] = i;
     for (i = n - 1; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
     for (i = 0; i < nh; i++) {                   /* jogadores: nome digitado */
         tChar[i] = charSel[i]; strcpy(tName[i], pnames[i]);
         tCue[i] = (!tClassic && CHAR_CUE[charSel[i]] >= 0) ? CHAR_CUE[charSel[i]] : 0;   /* regra: so o taco CLASSICO (ou, sem a regra, o taco do seu personagem) */
     }
-    for (i = nh; i < 8; i++) { tChar[i] = ids[i - nh]; snprintf(tName[i], sizeof tName[i], "%s", CHAR_NAME[tChar[i]]); }   /* rivais: so o nome do personagem */
-    for (i = 0; i < 8; i++) ord[i] = i;
-    for (i = 7; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ord[i]; ord[i] = ord[j]; ord[j] = t; }   /* posicao na chave: o amigo pode cair contra voce ja na estreia */
-    for (i = 0; i < 8; i++) tSlot[0][i] = ord[i];
+    for (i = nh; i < tN; i++) { tChar[i] = ids[i - nh]; snprintf(tName[i], sizeof tName[i], "%s", CHAR_NAME[tChar[i]]); }   /* rivais: so o nome do personagem */
+    for (i = 0; i < tN; i++) ord[i] = i;
+    for (i = tN - 1; i > 0; i--) { j = (int)(rnd() % (unsigned)(i + 1)); t = ord[i]; ord[i] = ord[j]; ord[j] = t; }   /* posicao na chave: o amigo pode cair contra voce ja na estreia */
+    for (i = 0; i < tN; i++) tSlot[0][i] = ord[i];
     tRound = 0; tRes = 0; tChamp = -1; mode = 0; tTable = -1; tSeat = 0;
     tourneyPrepare();
     state = S_BRACKET;
@@ -8239,24 +8256,32 @@ static void tourneyPlay(void)                    /* comeca a proxima partida */
     vsBegin(vs ? 1 : 0);
 }
 
+static void tourneyPrize(void)                   /* campeao (jogador 1, dono do perfil): libera a moldura CAMPEAO e o titulo CAMPEAO DO TORNEIO na loja */
+{
+    int had = ((shOwn[SC_MOLDURA] >> MOL_CAMP) & 1) && ((shOwn[SC_TITULO] >> TIT_CAMP) & 1);
+    shOwn[SC_MOLDURA] |= (int)(1u << MOL_CAMP); shOwn[SC_TITULO] |= (int)(1u << TIT_CAMP);
+    tNewPrize = !had;
+    shopSave();                                  /* grava a loja e o perfil (torneios ganhos) */
+}
+
 static void tourneyAfter(void)                   /* chamado ao sair da tela de fim de partida */
 {
     int win = winner == 0 ? tSeat : tOpp, r, m;
     if (!onlyClassic) { tCue[tSeat] = cueSel[0]; if (mode == 1) tCue[tOpp] = cueSel[1]; }
     tSlot[tRound + 1][tPM] = win;
     if (tourneyPending()) { tourneyNext(); tRes = 0; }          /* o outro jogador ainda tem a partida dele nesta fase */
-    else if (tRound == 2) {
+    else if (tRound == tRounds - 1) {
         tChamp = win; tRes = THUM(win) ? 3 : 2;
-        if (win == 0) { stats[ST_TORN]++; prSave(); }
+        if (win == 0) { stats[ST_TORN]++; tourneyPrize(); }
     } else {
         int vivo = 0;
-        for (m = 0; m < (8 >> (tRound + 1)); m++) if (THUM(tSlot[tRound + 1][m])) vivo = 1;
+        for (m = 0; m < (tN >> (tRound + 1)); m++) if (THUM(tSlot[tRound + 1][m])) vivo = 1;
         if (vivo) { tRound++; tourneyPrepare(); tRes = 1; }
         else {
-            for (r = tRound + 1; r < 3; r++)     /* jogadores eliminados: o resto do torneio e simulado */
-                for (m = 0; m < (8 >> r) / 2; m++)
+            for (r = tRound + 1; r < tRounds; r++)     /* jogadores eliminados: o resto do torneio e simulado */
+                for (m = 0; m < (tN >> r) / 2; m++)
                     tSlot[r + 1][m] = (rnd() & 1) ? tSlot[r][2 * m] : tSlot[r][2 * m + 1];
-            tChamp = tSlot[3][0]; tRes = 2;
+            tChamp = tSlot[tRounds][0]; tRes = 2;
         }
     }
     state = S_BRACKET;
@@ -8431,6 +8456,7 @@ static void setupInput(u32 pr)
     switch (row) {
     case SR_OPP:   { int v2 = (oppSel + 2 * duoSel + (d < 0 ? 3 : 1)) % 4; oppSel = v2 & 1; duoSel = v2 >> 1; } break;
     case SR_TFR:   tDuo = !tDuo; break;
+    case SR_TSZ:   tBig = !tBig; break;
     case SR_LVL:   botLevel = (botLevel + d + NLEVELS) % NLEVELS; break;
     case SR_TIME:  timeSel = (timeSel + d + NTIMES) % NTIMES; break;
     case SR_MODE:  gmode = (gmode + d + NGM) % NGM; break;
@@ -8769,7 +8795,7 @@ static void textCF(float cx, float y, float sc, u64 c, const char *t, float maxw
 static void drawSetupScreen(void)
 {
     static const char *LBL[NSR] = { "ADVERSARIO", "DIFICULDADE", "TEMPO POR JOGADA", "MODO", "MESA",
-                                    "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO", "AMIGO NO TORNEIO" };
+                                    "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO", "AMIGO NO TORNEIO", "FASE INICIAL" };
     static const char *STEPN[NSTEPS] = { "PARTIDA", "PERSONAGENS", "MESA E BOLAS", "BRANCA E GUIA" };
     static const u8 LC[NLEVELS][3] = { {90,230,110}, {245,215,70}, {240,80,70}, {200,110,255}, {80,220,255}, {255,150,30} };
     int v[NSR], n = setRows(v), i;
@@ -8852,6 +8878,7 @@ static void drawSetupScreen(void)
         switch (row) {
         case SR_OPP:   strcpy(buf, duoSel ? (oppSel ? "< 2X2 AMIGOS >" : "< 2X2 VS BOT >") : (oppSel ? "< JOGADOR 2 >" : "< BOT >")); break;
         case SR_TFR:   strcpy(buf, tDuo ? "< SIM >" : "< NAO >"); vc = tDuo ? COL(110,255,140) : COL(255,255,255); break;
+        case SR_TSZ:   strcpy(buf, tBig ? "< OITAVAS (16) >" : "< QUARTAS (8) >"); vc = tBig ? COL(255,230,110) : COL(255,255,255); break;
         case SR_LVL:   sprintf(buf, "< %s >", LVL_NAME[botLevel]);
                        vc = COL(LC[botLevel][0], LC[botLevel][1], LC[botLevel][2]); break;
         case SR_TIME:  if (timeSel) sprintf(buf, "< %d SEGUNDOS >", TIME_SEC[timeSel]);
@@ -8935,7 +8962,9 @@ static void drawSetupScreen(void)
         hint = botLevel == 0 ? "FACIL: ERRA MAIS A MIRA E A FORCA, PENSA DEVAGAR"
              : (botLevel == 1 ? "MEDIO: COMPORTAMENTO PADRAO DO BOT" : "DIFICIL: MIRA QUASE PERFEITA E RESPOSTA RAPIDA");
     else if (v[setSel] == SR_TFR)
-        hint = tDuo ? "SEU AMIGO ENTRA NA CHAVE (CONTROLE 2). O SORTEIO DECIDE QUANDO VOCES SE ENFRENTAM" : "SO VOCE CONTRA 7 RIVAIS DO CONSOLE";
+        hint = tDuo ? "SEU AMIGO ENTRA NA CHAVE (CONTROLE 2). O SORTEIO DECIDE QUANDO VOCES SE ENFRENTAM" : "SO VOCE CONTRA OS RIVAIS DO CONSOLE";
+    else if (v[setSel] == SR_TSZ)
+        hint = tBig ? "OITAVAS: 16 JOGADORES (OITAVAS, QUARTAS, SEMIFINAL E FINAL)" : "QUARTAS: 8 JOGADORES (QUARTAS, SEMIFINAL E FINAL)";
     else if (v[setSel] == SR_OPP)
         hint = oppSel ? "JOGADOR 2: DOIS JOGADORES NO MESMO CONSOLE" : "BOT: VOCE JOGA CONTRA O CONSOLE";
     else if (v[setSel] == SR_WB)
@@ -9057,7 +9086,7 @@ static void pwInput(u32 pr)
     code = pwDig[0] * 1000 + pwDig[1] * 100 + pwDig[2] * 10 + pwDig[3];
     if (code == 7777) { cheatInf = 1; shCoins = 999999; shopSave(); pwMsg = "DINHEIRO INFINITO LIGADO!"; }
     else if (code == 2580) {
-        for (k = 0; k < SH_CATS; k++) shOwn[k] = (int)((1u << SH_N[k]) - 1u);
+        for (k = 0; k < SH_CATS; k++) shOwn[k] = (int)(SH_N[k] >= 32 ? 0xFFFFFFFFu : (1u << SH_N[k]) - 1u);
         rareOwn = (1 << NRARE) - 1; shopSave(); pwMsg = "TUDO DA LOJA LIBERADO!";
     }
     else if (code == 1308) { superCue = 1; pwMsg = "TACO LIBERADO NA ABA SECRETO!"; }
@@ -9163,12 +9192,14 @@ static void drawOptionsScreen(void)
 }
 
 /* ---------- chaveamento do torneio ---------- */
-static float tCx(int c) { return 14.0f + c * 152.0f; }
-static float tCy(int c, int i) { return 68.0f + 36.5f * ((float)(i << c) + 0.5f * (float)((1 << c) - 1)); }
+#define TBW (tN == 16 ? 104.0f : 124.0f)                       /* largura da caixa (com 16 jogadores as caixas ficam mais baixas e estreitas) */
+static float tCx(int c) { return tN == 16 ? 8.0f + c * 126.0f : 14.0f + c * 152.0f; }
+static float tCy(int c, int i) { float y0 = tN == 16 ? 66.0f : 68.0f, sp = tN == 16 ? 17.5f : 36.5f; return y0 + sp * ((float)(i << c) + 0.5f * (float)((1 << c) - 1)); }
+static int tVis(int c, int i) { return (c == 0 || tRoundDone(c - 1)) ? tSlot[c][i] : -1; }   /* os resultados de uma fase so aparecem quando todos os jogos dela acabam */
 
 static void tLink(int c, int i, float th, u64 col)            /* caminho da caixa i da rodada c ate a proxima */
 {
-    float ya = tCy(c, i), ym = tCy(c + 1, i / 2), xr = tCx(c) + 124.0f, xm = xr + 14.0f, h = th * 0.5f;
+    float ya = tCy(c, i), ym = tCy(c + 1, i / 2), xr = tCx(c) + TBW, xm = xr + (tN == 16 ? 11.0f : 14.0f), h = th * 0.5f;
     float y1 = ya < ym ? ya : ym, y2 = ya < ym ? ym : ya;
     rect(xr, ya - h, xm + h, ya + h, col);
     rect(xm - h, y1 - h, xm + h, y2 + h, col);
@@ -9189,34 +9220,52 @@ static void tCartao(int pl)                                    /* lado do confro
 
 static void drawBracketScreen(void)
 {
-    static const char *CN[4] = { "QUARTAS", "SEMIFINAL", "FINAL", "CAMPEAO" };
+    static const char *const CN8[4] = { "QUARTAS", "SEMIFINAL", "FINAL", "CAMPEAO" };
+    static const char *const CN16[5] = { "OITAVAS", "QUARTAS", "SEMIFINAL", "FINAL", "CAMPEAO" };
+    const char *const *CN = tN == 16 ? CN16 : CN8;
     char buf[96], rl[96];
     int c, i, n, pass;
     float pulse = 0.5f + 0.5f * sinf(menuT * 0.12f);
 
     uiTitle("TORNEIO");
-    for (c = 0; c < 4; c++) {
+    for (c = 0; c <= tRounds; c++) {
         int atual = (c == tRound && tRes <= 1);
-        if (atual) cham(tCx(c) + 8, 35, tCx(c) + 116, 50, 6.0f, CA(255, 205, 60, 0x50));
-        textCF(tCx(c) + 62.0f, 38, 0.26f, atual ? COL(255,240,150) : COL(140,150,168), CN[c], 108.0f);
+        if (atual) cham(tCx(c) + 8, 35, tCx(c) + TBW - 8.0f, 50, 6.0f, CA(255, 205, 60, 0x50));
+        textCF(tCx(c) + TBW * 0.5f, 38, 0.26f, atual ? COL(255,240,150) : COL(140,150,168), CN[c], TBW - 16.0f);
     }
 
     for (pass = 0; pass < 3; pass++)                              /* ligacoes: apagadas, depois quem passou, depois o seu caminho */
-        for (c = 0; c < 3; c++)
-            for (i = 0; i < (8 >> c); i++) {
-                int comp = tSlot[c][i], won = comp >= 0 && tSlot[c + 1][i / 2] == comp;
+        for (c = 0; c < tRounds; c++)
+            for (i = 0; i < (tN >> c); i++) {
+                int comp = tVis(c, i), won = comp >= 0 && tRoundDone(c) && tSlot[c + 1][i / 2] == comp;
                 int kind = won ? (THUM(comp) ? 2 : 1) : 0;
                 if (kind != pass) continue;
                 tLink(c, i, kind ? 3.0f : 1.5f, kind == 2 ? COL(255,205,60) : (kind == 1 ? COL(150,200,235) : COL(52,66,86)));
             }
 
-    for (c = 0; c < 4; c++) {                                     /* caixas */
-        n = (c == 3) ? 1 : (8 >> c);
+    for (c = 0; c <= tRounds; c++) {                              /* caixas */
+        n = (c == tRounds) ? 1 : (tN >> c);
         for (i = 0; i < n; i++) {
-            int comp = tSlot[c][i], me = comp >= 0 && THUM(comp), lost = 0, now;
-            float x = tCx(c), y = tCy(c, i) - 15.0f;
-            if (c < 3 && comp >= 0) { int nx = tSlot[c + 1][i / 2]; lost = (nx >= 0 && nx != comp); }
+            int comp = tVis(c, i), me = comp >= 0 && THUM(comp), lost = 0, now;
+            float x = tCx(c), y = tCy(c, i) - (tN == 16 ? 7.5f : 15.0f);
+            if (c < tRounds && comp >= 0 && tRoundDone(c)) { int nx = tSlot[c + 1][i / 2]; lost = (nx >= 0 && nx != comp); }
             now = (c == tRound && tRes <= 1 && comp >= 0 && (comp == tSeat || comp == tOpp));
+            if (tN == 16) {                                                           /* 16 jogadores: caixas compactas de uma linha */
+                const float bh = 15.0f;
+                if (now) cham(x - 3, y - 3, x + TBW + 3, y + bh + 3, 5.0f, me ? CA(255, 220, 70, 0x30 + (int)(0x40 * pulse)) : CA(255, 100, 90, 0x30 + (int)(0x40 * pulse)));
+                cham(x - 1, y - 1, x + TBW + 1, y + bh + 1, 3.0f, me ? COL(255,215,70) : COL(70,84,108));
+                if (me) gradV(x, y, x + TBW, y + bh, COL(104,80,16), COL(48,36,8));
+                else    gradV(x, y, x + TBW, y + bh, COL(30,44,70), COL(10,16,30));
+                if (comp < 0) { textCF(x + TBW * 0.5f, y + 2, 0.36f, COL(80,92,112), "?", 20.0f); continue; }
+                rect(x + 1, y + 2, x + 3, y + bh - 2, rarCol(CHAR_RAR[tChar[comp]]));  /* faixa da raridade */
+                drawChar(tChar[comp], x + 12, y + 8.5f, 0.13f, 0, menuT, 0);
+                textFit(x + 22, y + 4, 0.26f, lost ? COL(135,140,155) : (me ? (comp ? COL(120,235,255) : COL(255,240,150)) : rarCol(CHAR_RAR[tChar[comp]])), tName[comp], TBW - 26.0f);
+                if (lost) {                                                           /* eliminado: apagado e riscado */
+                    rect(x, y, x + TBW, y + bh, CA(0, 0, 0, 0x28));
+                    line(x + 6, y + 3, x + 18, y + bh - 3, COL(225,70,70)); line(x + 18, y + 3, x + 6, y + bh - 3, COL(225,70,70));
+                }
+                continue;
+            }
             if (now) cham(x - 4, y - 4, x + 128, y + 34, 7.0f, me ? CA(255, 220, 70, 0x30 + (int)(0x40 * pulse)) : CA(255, 100, 90, 0x30 + (int)(0x40 * pulse)));
             cham(x - 1, y - 1, x + 125, y + 31, 5.0f, me ? COL(255,215,70) : COL(70,84,108));
             if (me) gradV(x + 1, y + 1, x + 123, y + 29, COL(104,80,16), COL(48,36,8));
@@ -9236,8 +9285,8 @@ static void drawBracketScreen(void)
             }
         }
     }
-    if (tRes == 3) drawTrophy(tCx(3) + 62.0f, 126.0f, 0.7f, menuT);
-    else if (tSlot[3][0] < 0) drawTrophy(tCx(3) + 62.0f, 126.0f, 0.45f, 0);
+    if (tRes == 3) drawTrophy(tCx(tRounds) + TBW * 0.5f, 126.0f, tN == 16 ? 0.58f : 0.7f, menuT);
+    else if (tSlot[tRounds][0] < 0) drawTrophy(tCx(tRounds) + TBW * 0.5f, 126.0f, tN == 16 ? 0.36f : 0.45f, 0);
 
     if (tRes <= 1) {                                              /* cartaz do proximo confronto */
         static const int fk[2] = { 0, 5 };
@@ -9260,7 +9309,11 @@ static void drawBracketScreen(void)
         cham(40, 342, 600, 396, 7.0f, CA(255, 205, 60, 0x60));
         gradV(42, 344, 598, 394, COL(40,30,70), COL(12,14,28));
         drawChar(tChar[tChamp], 72.0f, 372.0f, 0.42f, 0, menuT, 0);
-        textCF(340.0f, 361.0f, 0.4f, tRes == 2 ? COL(255,160,140) : COL(255,240,170), buf, 470.0f);
+        {
+            int prize = (tRes == 3 && tChamp == 0 && tNewPrize);                  /* ganhou agora a moldura e o titulo */
+            textCF(340.0f, prize ? 351.0f : 361.0f, 0.4f, tRes == 2 ? COL(255,160,140) : COL(255,240,170), buf, 470.0f);
+            if (prize) textCF(340.0f, 376.0f, 0.28f, COL(255,215,70), "NOVA MOLDURA E TITULO: CAMPEAO DO TORNEIO (VEJA NA LOJA)", 470.0f);
+        }
         uiFoot(1, fk, fl);
     }
 }
@@ -9580,6 +9633,16 @@ static void shopFrameDraw(int st, float x1, float y1, float x2, float y2)
                 star4(px, py, 2.0f + 3.5f * tw2, CA(235, 250, 255, 0x80 + (int)(0x60 * tw2)));
             }
             break;
+        case 19:                                         /* CAMPEAO: ouro duplo, brilho correndo e estrelas nos cantos */
+            frameR(x1 - 3, y1 - 3, x2 + 3, y2 + 3, 2.0f, COL(255,205,60));
+            frameR(x1 - 1, y1 - 1, x2 + 1, y2 + 1, 1.0f, CA(255, 245, 170, 0x70 + (int)(0x50 * pul)));
+            star4(x1 - 3, y1 - 3, 4.0f + 2.0f * pul, CA(255, 250, 190, 0xe0)); star4(x2 + 3, y1 - 3, 4.0f + 2.0f * (1.0f - pul), CA(255, 250, 190, 0xe0));
+            star4(x1 - 3, y2 + 3, 4.0f + 2.0f * (1.0f - pul), CA(255, 250, 190, 0xe0)); star4(x2 + 3, y2 + 3, 4.0f + 2.0f * pul, CA(255, 250, 190, 0xe0));
+            for (k = 0; k < 2; k++) {
+                frameP(x1 - 3, y1 - 3, x2 + 3, y2 + 3, menuT * 0.007f + k * 0.5f, &px, &py);
+                star4(px, py, 3.5f, CA(255, 255, 255, 0xe0));
+            }
+            break;
         case 18:                                         /* VENENO: pingos verdes escorrendo */
             frameR(x1 - 2, y1 - 2, x2 + 2, y2 + 2, 2.0f, CA(40, 150, 30, 0xd0));
             for (k = 0; k < 9; k++) {
@@ -9700,8 +9763,10 @@ static void shopInput(u32 pr)
         const ShopItem *it = &SH_IT[shCat][shSel];
         if ((shOwn[shCat] >> shSel) & 1) {
             shEq[shCat] = shSel; ballStyle = shEq[SC_BOLA]; shopSave(); shopNote("EQUIPADO!");
+        } else if (it->price < 0) {
+            shopNote("SO LIBERA AO GANHAR UM TORNEIO");
         } else if (shCoins >= it->price) {
-            shCoins -= it->price; shOwn[shCat] |= 1 << shSel; shEq[shCat] = shSel; ballStyle = shEq[SC_BOLA];
+            shCoins -= it->price; shOwn[shCat] |= (int)(1u << shSel); shEq[shCat] = shSel; ballStyle = shEq[SC_BOLA];
             shopSave(); shopNote("COMPRADO E EQUIPADO!");
         } else shopNote("MOEDAS INSUFICIENTES");
     }
@@ -9761,6 +9826,7 @@ static void drawShopScreen(void)
         hudText(66, y + 6, 0.4f, sel ? COL(255,240,150) : COL(180,190,200), it->name, 160.0f);
         if (eq) text(330 - tw(0.28f, "EQUIPADO"), y + 8, 0.28f, COL(110,255,140), "EQUIPADO");
         else if (own) text(330 - tw(0.28f, "COMPRADO"), y + 8, 0.28f, COL(150,200,255), "COMPRADO");
+        else if (it->price < 0) text(330 - tw(0.3f, "TORNEIO"), y + 8, 0.3f, COL(255,170,60), "TORNEIO");
         else {
             sprintf(buf, "%d $", it->price);
             text(330 - tw(0.34f, buf), y + 7, 0.34f, shCoins >= it->price ? COL(255,225,100) : COL(255,120,110), buf);
@@ -9901,7 +9967,7 @@ static void drawMenuScreen(void)
     static const char *ITEM[7] = { "MODO TREINO", "JOGAR", "TORNEIO", "PLAYER DE MUSICAS", "LOJA", "OPCOES", "CRIAR PERSONAGEM" };
     static const char *DESC[7] = { "JOGUE SOZINHO NA MESA, SEM ADVERSARIO, TEMPO OU FALTAS",
                                    "BOLA 8, BRASILEIRA, MINI, SUBITA, CORRIDA E DUELO",
-                                   "MATA-MATA COM 8 JOGADORES - SO TACO CLASSICO",
+                                   "MATA-MATA COM 16 OU 8 JOGADORES - SO TACO CLASSICO",
                                    "OUCA AS MUSICAS DO SEU PEN DRIVE",
                                    "GASTE SUAS MOEDAS: GIZ, BOLAS, RASTROS, EFEITOS E MOLDURAS",
                                    "SOM, MUSICA, VOLUME, EFEITOS E CREDITOS",
@@ -9971,7 +10037,7 @@ static void drawMenuScreen(void)
         static const char *BUL[7][3] = {
             { "A AVENTURA CHEGA EM BREVE", "PERSONAGENS, MESAS E TACOS", "UMA CAMPANHA CONTRA RIVAIS" },
             { "CONTRA O BOT OU UM AMIGO", "6 MODOS DE JOGO", "18 PERSONAGENS, 28 MESAS" },
-            { "MATA-MATA COM 8 JOGADORES", "QUARTAS, SEMI E FINAL", "PERDEU, ESTA FORA!" },
+            { "MATA-MATA: 16 OU 8 JOGADORES", "OITAVAS, QUARTAS, SEMI, FINAL", "PERDEU, ESTA FORA!" },
             { "MP3 E WAV DO PEN DRIVE", "ORDEM ALEATORIA", "" },
             { "GIZ, BOLAS E RASTROS", "EFEITOS DE CACAPA", "TITULOS E MOLDURAS" },
             { "SOM, MUSICA E VOLUME", "EFEITOS E DICAS NA TELA", "CREDITOS DO JOGO" },
