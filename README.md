@@ -19,15 +19,47 @@ O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela n
 - **Forca bruta**: com 8 tacadas e 60% delas acima de 90% de forca, a barra de forca fica 25% mais rapida
 - Um evento por tacada; a mensagem aparece quando comeca a jogada do BOT. Fica em `rvEval()`, `rvNotePower()` e nos ganchos de `startStrike()`, da fisica das cacapas e da barra de forca
 
+## LIGA DOS 21 (novo, estilo Brasileirao)
+Novo cartao **LIGA DOS 21** no menu inicial (amarelo e verde). Os cartoes do menu agora sao 9, entao ficaram com 64 px de largura (titulo em fonte um pouco menor).
+- **Campeonato de pontos corridos**: cada um dos 21 personagens e um time. Todos jogam contra todos: **turno unico** (21 rodadas, cada time folga uma vez) ou **turno e returno** (42 rodadas, premio em dobro). Vitoria = 3 pontos (nao ha empate). Seu time e o personagem escolhido na hora de criar a temporada
+- **Seus jogos** sao partidas **MINI** de verdade contra o BOT, no estilo do adversario (agressivo, defensivo etc.). O nivel do BOT segue a **forca do time** (tabela `LG_RATE`, com variacao de ±6 por temporada): os times fortes (Mestre do Tempo, Ilusionista, Hacker, Poseidon...) sao Mestre/Lendario. Os outros jogos da rodada sao sorteados pela forca de cada time, depois que a sua partida acaba
+- **Placar em bolas**: o vencedor faz 3 e o perdedor 0, 1 ou 2 (bolas que ele encacapou). Dai saem **BP** (bolas pro), **SB** (saldo de bolas) e os **artilheiros**. Desempate: pontos, vitorias, saldo, bolas pro
+- **Telas** (dentro do estado `S_OVER`, igual ao SINUCA RUN): menu da liga (jogar rodada, tabela, resultados, artilheiros, nova temporada), **tabela** com zonas (verde = LIBERTADORES, 1o ao 4o; azul = SUL-AMERICANA, 5o e 6o; vermelho = REBAIXAMENTO, 18o ao 21o; sua linha em dourado), resultados da ultima rodada e top 10 de artilheiros. Depois de cada partida, X abre os resultados da rodada
+- **Premio** ao fim da temporada (por posicao): 1o 800, 2o 500, 3o 350, 4o 250, 5o e 6o 120, ate o 17o 60, rebaixados 20 (em dobro no turno e returno). Nao ha rebaixamento de verdade: so a zona vermelha na tabela
+- **Save proprio**: `mc0:8BALLREIS/liga.sav` (com checksum). Voce pode sair e continuar a temporada depois; nao mexe no `perfil.sav` nem no `loja.sav`
+- Na pausa da liga o "reiniciar partida" some. Se voce sair no meio de uma partida, ela nao conta e voce joga a rodada de novo
+- Fica em `ligaNew()`, `ligaPlay()`, `ligaMatchEnd()` (chamada de `shopAward()`), `ligaFinishRound()`, `ligaInput()` e `drawLigaOverlay()`. Fixture pelo metodo do circulo: `a = (r+k)%21`, `b = (r+19-k)%21`, folga `(r+20)%21`. **Nao foi compilado nem testado no PS2**
+
+## SINUCA RUN: mapa, loja e eventos (novo)
+A corrida agora e um **mapa de 9 andares x 3 colunas**. Voce escolhe o proximo no entre os ligados ao seu (mesma coluna ou vizinha); no primeiro andar pode ir a qualquer coluna. Ao sair do cartao SINUCA RUN voce ve o mapa, sem partida.
+- **Nos**: **P** partida, **E** elite (a partir do andar 4), **C** chefe (andares 3, 6 e 9; o 9 fecha a corrida), **$** loja, **+** descanso, **?** evento. Sempre ha um caminho com partida em cada andar, e um descanso possivel antes de cada chefe
+- **Dificuldade**: o nivel do BOT sobe com o andar (`(andar*6)/9`); elite e chefe valem um nivel a mais. Perdeu a partida = perde 1 vida e tenta o mesmo no de novo
+- **Moedas da corrida** (so valem dentro dela): partida +12, elite +28, chefe +45. A elite da **2 cartas** para escolher
+- **Loja** ($): 3 cartas a venda (passiva 40, taco 55, vida extra 65), **curar 1 vida** (55) e **remover carta** (25; passivas ou o taco). Comprar um taco troca o taco atual
+- **Descanso** (+): +1 vida (se estiver cheio, +25 moedas) ou **treinar** (escolher 1 de 3 cartas)
+- **Eventos** (?): BAU ESTRANHO (60% +45 moedas, senao armadilha -1 vida), JOGADOR MISTERIOSO (aposta 30, 50% de ganhar 60), ALTAR SOMBRIO (1 vida por 1 carta) e TREINADOR (40 moedas por 1 passiva)
+- **Final**: vencer o chefe do andar 9 completa a corrida: premio de `(vitorias*30 + 200)` moedas do jogo (em dobro com a carta). Perder todas as vidas da `vitorias*30`
+- Fica em `runMapGen()`, `runEnterNode()`, `runOverInput()`, `runDrawMap()` e `drawRunOverlay()`. As telas ficam dentro do estado `S_OVER` (sem estado novo). **Nao foi compilado nem testado no PS2**
+
+## PERSONALIDADE DOS BOTS (novo)
+Cada personagem, quando joga como adversario do BOT (em qualquer modo), tem um **estilo** que aparece na tela de VS ("ESTILO: ...") e muda o jogo dele:
+- **AGRESSIVO** (Cowboy, Vampiro, Viking, Poseidon): forca +0,15, aceita tacadas mais dificeis e erra um pouco a mira
+- **DEFENSIVO** (Gato, Papai Noel, Coveiro, Construtor): forca -0,12 e so tacadas bem retas
+- **TRAPACEIRO** (Pirata, Mago, Hacker, Grinch, Ilusionista): usa tacos e poderes a partir do nivel DIFICIL (antes so no MESTRE) e erra um pouco mais
+- **PRECISO** (Robo, Ninja, Mestre do Tempo): erro de mira 60% menor e menos jogadas ruins
+- **CAOTICO** (Alien, Chapolin): mais erro de mira, de forca e de jogadas ruins
+- **EQUILIBRADO** (Pinguim, Policial, Meu Personagem): sem mudanca
+- Tabela `CHAR_STY` e `botStyle()`; os efeitos estao em `botPlan()` e `botMaster()`. Os numeros sao chutes meus para a primeira versao
+
 ## Modo SINUCA RUN (novo, roguelike)
 Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao SINUCA RUN no menu inicial** (o 2o da esquerda, depois de JOGAR; QUADRADO nao faz nada no menu). Com o 8o cartao, os cartoes do menu ficaram mais estreitos (70 px).
-- **Corrida**: 3 vidas. Cada partida e **MINI** contra o BOT, com adversario e mesa sorteados. O nivel do BOT sobe a cada vitoria (Facil na 1a, ate o ultimo nivel na 6a em diante). Perdeu a partida = perde 1 vida; sem vidas = fim da corrida
+- **Corrida**: 3 vidas. Cada partida e **MINI** contra o BOT, com adversario e mesa sorteados (veja o mapa mais acima). Perdeu a partida = perde 1 vida; sem vidas = fim da corrida
 - **Cartas**: depois de cada vitoria, escolha 1 de 3 (esquerda/direita e X). As passivas ficam ate o fim da corrida: **CACAPAS GORDAS** (+20% nas suas tacadas), **RECARGA RAPIDA** (poderes recarregam 1 tacada mais rapido), **GIZ ETERNO**, **MOEDAS EM DOBRO**. **VIDA EXTRA** da 1 vida (maximo 5). As cartas de **TACO** (Ilusionista, Construtor, Policial, Coveiro, Chapolin, Gato, Mago) trocam o seu taco e, com ele, os poderes
 - **Regras da corrida**: o taco vem so das cartas (o SELECT fica bloqueado) e nao da para reiniciar a partida na pausa. Desistir pela pausa ou por START na tela de resultado nao da premio
 - **Premio**: no fim da corrida voce ganha **30 moedas por vitoria** (em dobro com a carta), alem das moedas normais de cada partida. O **recorde fica so na sessao** (nao e salvo no memory card, para nao mudar o formato do perfil.sav)
 - Fica em `runStart()`, `runNext()`, `runMatchEnd()` (chamada de `shopAward()`), `runBuildOffer()`, `runTake()` e `drawRunOverlay()` no `main.c`. Cartas em `RC_*`; ganchos em `curCue()`, `openCueMenu()` e `startStrike()`
 - Ao sair da corrida (`runLeave()`), o modo de jogo, o nivel do BOT, a mesa e o personagem 2 da tela de configuracao voltam ao que estavam
-- **CHEFES**: a cada 3 vitorias (partidas 4, 7, 10...) o adversario e um chefe, um nivel de BOT acima, anunciado na tela de cartas e no canto da partida. **O MURO**: 3 blocos duram a partida toda e so batem nas SUAS bolas. **O FANTASMA**: uma bola dele some na sua jogada e volta na vez dele. **O MAGO GELADO**: atrito baixissimo (`fricMul` 0.45) para todos. **O LADRAO**: rouba uma carta passiva sua (ou o taco, se nao tiver passiva) e devolve se voce vencer. Vencer o chefe da +1 vida. Fica em `runBoss`, `bossGhost()` e `runNext()`
+- **CHEFES**: agora ficam nos andares 3, 6 e 9 do mapa (veja a secao do mapa). A regra de cada um e a mesma: **O MURO** (3 blocos duros so contra voce), **O FANTASMA** (uma bola dele some na sua jogada), **O MAGO GELADO** (atrito baixissimo) e **O LADRAO** (rouba uma carta e devolve se voce vencer). Vencer o chefe da +1 vida
 - O canto inferior esquerdo da partida mostra `RUN V<vitorias> VIDAS <n>` (`drawRunHud()`)
 - **Nao foi compilado nem testado no PS2**
 
