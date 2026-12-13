@@ -521,4 +521,4 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 - **Cowboy**: o colete cobria os braços. Agora os braços são redesenhados por cima do colete (função `armsR()` no `main.c`): mangas arregaçadas, antebraço de pele, pulseira de couro e mãos, em todas as posturas (normal, braços cruzados na carta selecionada, cabisbaixo).
 - **Todos os personagens de corpo inteiro** ganharam mais detalhe nos braços: brilho na manga, dobra do cotovelo, punho/barra da manga, dedos e brilho na mão.
 - Chave `CHAR_DETAIL` (padrão `1`) no `main.c`: ponha `0` para voltar ao visual mais leve se o FPS cair no PS2.
-- Só foi verificada a sintaxe no PC. Não foi compilado nem testado no PS2.
+- Não foi compilado nem testado no PS2.

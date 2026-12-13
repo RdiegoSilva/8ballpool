@@ -6853,6 +6853,7 @@ static void stubble(PRgb sk, int a)                                             
     POLY(ral(rdk(sk, 0.42f), a), 0, -8.4f, 2.0f, -7.8f, 6.0f, -4.8f, 9.8f, 0.0f, 11.3f, 4.8f, 9.8f, 7.8f, 6.0f, 8.4f, 2.0f, 4.5f, 5.0f, 0.0f, 3.8f, -4.5f, 5.0f);
 }
 
+static PRgb bArm; static int bArmOn;                                               /* bracos de outra cor (ex.: bracos nus) */
 /* ---- bracos (corpo inteiro). rolled=1: manga arregacada (antebraco de pele). Com CHAR_DETAIL: punho, dobra do cotovelo, brilho e dedos ---- */
 #ifndef CHAR_DETAIL
 #define CHAR_DETAIL 1                                                              /* 1 = mais detalhes nos personagens; 0 = visual mais leve */
@@ -6889,7 +6890,7 @@ static void armsR(PRgb top, PRgb topD, PRgb skin, float bb, int rolled)
 }
 
 /* ---- corpo: pescoco, tronco, bracos e pernas, com respiracao e postura (0 normal, 1 confiante: bracos cruzados, 2 cabisbaixo) ---- */
-static PRgb bArm; static int bArmOn;                                               /* bracos de outra cor (ex.: bracos nus) */
+/* (bArm/bArmOn declarados antes de armsR) */
 static void bodyR(PRgb top, PRgb topD, PRgb pants, PRgb shoe, PRgb skin, float bulk, int longTop)
 {
     int k;
