@@ -65,7 +65,11 @@ static int shLoaded, shSaveFail;
 static u64 CA(int r, int gg, int bb, int a);                          /* definida mais abaixo */
 static float tw(float s, const char *t);
 static int saveIconT, saveIconErr;                    /* icone de "salvando no memory card" (frames restantes / deu erro) */
-static void saveMark(int ok) { saveIconT = 150; saveIconErr = !ok; }
+static void saveMark(int ok)
+{
+    if (saveIconT <= 0) SFX(ok ? SFX_SAVE : SFX_FOUL, ok ? 55 : 45);      /* som so quando o icone aparece (varios saves seguidos nao repetem) */
+    saveIconT = 150; saveIconErr = !ok;
+}
 static void saveIconDraw(void)                        /* canto superior direito: cartao verde = salvo, vermelho = erro */
 {
     int a;

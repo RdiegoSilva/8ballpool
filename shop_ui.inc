@@ -111,6 +111,7 @@ static void pfxBurst(int kind, float x, float y)
     int i, n;
     Pfx *p;
     if (kind <= 0) return;
+    SFX(SFX_FX, 45);                                  /* efeito da cacapa: cintilar (tambem toca na previa da loja) */
     {   static const int NN[13] = { 0, 30, 24, 12, 16, 14, 22, 14, 16, 30, 26, 24, 22 };
         n = NN[kind < 13 ? kind : 3];
     }

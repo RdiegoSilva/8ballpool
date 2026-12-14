@@ -226,117 +226,290 @@ static unsigned char mixbuf[8192] __attribute__((aligned(64)));   /* alinhado: o
 
 static float nz(void) { nzSeed = nzSeed * 1664525u + 1013904223u; return ((nzSeed >> 8) & 0xFFFF) / 32768.0f - 1.0f; }
 
-static short *bo[SFX_COUNT];                     /* estado da sintese incremental de cada efeito */
+static short *bo[SFX_COUNT];                     /* buffer de cada efeito durante a sintese incremental */
 static int    bi[SFX_COUNT];
-static float  blp[SFX_COUNT], bph[SFX_COUNT];
 
-/* sintetiza o efeito (mono, 16 bits, SFX_HZ) em pedacos de maxN amostras (0 = tudo de uma vez).
-   devolve 1 = pronto, 0 = ainda falta, -1 = sem memoria. Fazer tudo num quadro so (sinf/expf em software)
-   travava o jogo logo depois de abrir. */
+/* ---- SINTESE MODAL: cada "modo" e um ressonador (seno que decai) calculado so com multiplicacoes, sem sinf/expf por amostra.
+   Impacto = soma de poucos modos excitados por um impulso + um estalo de ruido filtrado: soa como madeira, resina, borracha e couro. ---- */
+typedef struct { float c, r2, y1, y2, g; } SyMode;
+#define SY_MAXM 20
+typedef struct { SyMode m[SY_MAXM]; float s[12]; } SyCtx;      /* s[]: estados de filtros, envelopes e osciladores de cada efeito */
+static SyCtx syCx[SFX_COUNT];
+
+#define SY_MS(ms) ((int)((ms) * 0.001f * SFX_HZ))          /* milissegundos -> indice de amostra */
+#define SY_K(tau) expf(-1.0f / ((tau) * SFX_HZ))         /* fator por amostra de um decaimento exponencial com constante tau (s) */
+
+static void syMset(SyMode *m, float hz, float tau, float amp)
+{
+    float w = 6.2831853f * hz / SFX_HZ, r = expf(-1.0f / (tau * SFX_HZ));
+    if (hz >= 9600.0f) { m->c = m->r2 = m->y1 = m->y2 = m->g = 0.0f; return; }      /* perto de Nyquist: descarta (evitaria um apito agudo) */
+    m->c = 2.0f * r * cosf(w); m->r2 = r * r; m->y1 = m->y2 = 0.0f; m->g = amp * sinf(w);
+}
+static float syMrun(SyMode *m, float x)                       /* x = excitacao (impulso) desta amostra */
+{
+    float y = m->c * m->y1 - m->r2 * m->y2 + m->g * x;
+    m->y2 = m->y1; m->y1 = y;
+    return y;
+}
+static void syBellSet(SyMode *m, float hz, float tau, float amp)   /* sino/metal: 4 parciais inarmonicas (1 : 2 : 2,76 : 5,4) */
+{
+    syMset(&m[0], hz, tau, amp);
+    syMset(&m[1], hz * 2.0f, tau * 0.6f, amp * 0.45f);
+    syMset(&m[2], hz * 2.76f, tau * 0.35f, amp * 0.30f);
+    syMset(&m[3], hz * 5.40f, tau * 0.2f, amp * 0.15f);
+}
+static float syBellRun(SyMode *m, float x) { return syMrun(&m[0], x) + syMrun(&m[1], x) + syMrun(&m[2], x) + syMrun(&m[3], x); }
+static float sySvf(float *lo, float *bd, float f, float q, float x, int kind)   /* filtro de variavel de estado: 0 passa-baixa, 1 passa-banda, 2 passa-alta */
+{
+    float hi = x - *lo - q * *bd;
+    *bd += f * hi; *lo += f * *bd;
+    return kind == 0 ? *lo : (kind == 1 ? *bd : hi);
+}
+static float sySvfF(float hz) { return 2.0f * sinf(3.14159265f * hz / SFX_HZ); }
+static float syTri(float ph) { float a = ph - 0.5f; return 4.0f * (a < 0.0f ? -a : a) - 1.0f; }   /* onda triangular -1..1 */
+static float syAt(int i, int t0) { return i == t0 ? 1.0f : 0.0f; }
+
+static void syInit(int id)
+{
+    SyCtx *c = &syCx[id];
+    SyMode *m = c->m;
+    float *s = c->s;
+    memset(c, 0, sizeof(*c));
+    switch (id) {
+    case SFX_HIT:                                         /* taco de couro na bola: estalo da ponta + madeira + grave do corpo */
+        syMset(&m[0], 160.0f, 0.040f, 0.60f); syMset(&m[1], 540.0f, 0.022f, 0.65f); syMset(&m[2], 1250.0f, 0.011f, 0.50f); syMset(&m[3], 2400.0f, 0.006f, 0.40f);
+        s[4] = sySvfF(3000.0f); s[5] = SY_K(0.0016f); s[6] = 1.0f;
+        break;
+    case SFX_BALL:                                        /* bola de resina contra bola: "clac" seco, parciais agudas muito curtas */
+        syMset(&m[0], 2950.0f, 0.0045f, 0.55f); syMset(&m[1], 4350.0f, 0.0035f, 0.40f); syMset(&m[2], 6300.0f, 0.0022f, 0.25f);
+        syMset(&m[3], 1800.0f, 0.0060f, 0.35f); syMset(&m[4], 780.0f, 0.0100f, 0.12f);
+        s[5] = SY_K(0.0008f); s[6] = 1.0f;
+        break;
+    case SFX_CUSHION:                                     /* tabela: baque abafado de borracha sobre madeira + tapa curto */
+        syMset(&m[0], 90.0f, 0.055f, 0.75f); syMset(&m[1], 205.0f, 0.035f, 0.50f); syMset(&m[2], 410.0f, 0.020f, 0.30f); syMset(&m[3], 760.0f, 0.012f, 0.15f);
+        s[4] = sySvfF(700.0f); s[5] = SY_K(0.020f); s[6] = 1.0f;
+        s[7] = sySvfF(1800.0f); s[8] = SY_K(0.002f); s[9] = 1.0f;
+        break;
+    case SFX_POCKET:                                      /* bola cai: bate na boca da cacapa, cai na rede, rola e chega na calha */
+        syMset(&m[0], 1050.0f, 0.007f, 0.50f); syMset(&m[1], 2100.0f, 0.004f, 0.30f); syMset(&m[2], 120.0f, 0.060f, 0.90f);
+        syMset(&m[3], 1900.0f, 0.005f, 0.35f); syMset(&m[4], 2700.0f, 0.004f, 0.25f);
+        s[5] = SY_K(0.16f); s[9] = SY_K(0.15f); s[10] = sySvfF(650.0f); s[11] = sySvfF(900.0f);
+        break;
+    case SFX_MOVE:                                        /* menu: toque de madeira leve */
+        syMset(&m[0], 1900.0f, 0.011f, 0.50f); syMset(&m[1], 3820.0f, 0.006f, 0.20f); syMset(&m[2], 950.0f, 0.020f, 0.25f);
+        s[5] = SY_K(0.0007f); s[6] = 1.0f;
+        break;
+    case SFX_OK:                                          /* confirmar: duas notas de sino (do6 -> sol6) */
+        syBellSet(&m[0], 1046.5f, 0.14f, 0.50f); syBellSet(&m[4], 1568.0f, 0.15f, 0.50f);
+        break;
+    case SFX_BACK:                                        /* voltar: duas batidas suaves descendo */
+        syBellSet(&m[0], 880.0f, 0.05f, 0.45f); syBellSet(&m[4], 660.0f, 0.07f, 0.45f);
+        break;
+    case SFX_SAVE:                                        /* salvar: 3 tiques de dados + arpejo de sino do-mi-sol + brilho final */
+        syMset(&m[0], 3300.0f, 0.0018f, 0.35f); syMset(&m[1], 5200.0f, 0.0012f, 0.20f);
+        syBellSet(&m[2], 1046.5f, 0.16f, 0.45f); syBellSet(&m[6], 1318.5f, 0.16f, 0.45f);
+        syBellSet(&m[10], 1568.0f, 0.18f, 0.45f); syBellSet(&m[14], 2093.0f, 0.30f, 0.35f);
+        break;
+    case SFX_WIN: {                                       /* vitoria: do-mi-sol-do em vibrafone e acorde final longo */
+        static const float N[4] = { 523.25f, 659.25f, 783.99f, 1046.5f };
+        int k;
+        for (k = 0; k < 4; k++) {
+            syMset(&m[k * 3], N[k], 0.22f, 0.50f); syMset(&m[k * 3 + 1], N[k] * 2.0f, 0.12f, 0.25f); syMset(&m[k * 3 + 2], N[k] * 3.0f, 0.06f, 0.12f);
+            syMset(&m[12 + k * 2], N[k], 0.55f, 0.22f); syMset(&m[13 + k * 2], N[k] * 2.0f, 0.30f, 0.10f);
+        }
+        break; }
+    case SFX_LOSE:                                        /* derrota: trombone triste "wah wah wah wahhh" */
+        s[4] = SY_K(0.30f);
+        break;
+    case SFX_FOUL:                                        /* falta: dois "bzzt" graves */
+        syMset(&m[0], 70.0f, 0.08f, 0.60f);
+        s[4] = SY_K(0.30f);
+        break;
+    case SFX_CHALK:                                       /* giz no taco: tres raspadas granuladas e um toque do cubo na madeira */
+        syMset(&m[0], 880.0f, 0.012f, 0.50f); syMset(&m[1], 1760.0f, 0.006f, 0.30f); syMset(&m[2], 3000.0f, 0.003f, 0.20f);
+        s[4] = sySvfF(2600.0f);
+        break;
+    case SFX_ABIL:                                        /* poder: varredura subindo com brilho, fagulhas e um "ting" final */
+        syMset(&m[0], 3000.0f, 0.025f, 0.30f); syMset(&m[1], 3700.0f, 0.025f, 0.30f); syMset(&m[2], 4600.0f, 0.020f, 0.30f);
+        syBellSet(&m[3], 2093.0f, 0.15f, 0.45f);
+        s[3] = 330.0f; s[4] = expf(logf(5.5f) / (0.5f * SFX_HZ)); s[6] = SY_K(0.10f);
+        break;
+    case SFX_SPIN:                                        /* efeito na bola: "zip" de ruido que sobe */
+        s[2] = sySvfF(900.0f); s[3] = expf(logf(3.5f) / (0.16f * SFX_HZ));
+        break;
+    case SFX_FX: {                                        /* efeito da loja: cintilar de sinos agudos e estalinhos */
+        static const float N[5] = { 1568.0f, 2093.0f, 2637.0f, 3136.0f, 3951.0f };
+        int k;
+        for (k = 0; k < 5; k++) { syMset(&m[k * 2], N[k], 0.14f, 0.30f); syMset(&m[k * 2 + 1], N[k] * 2.76f, 0.06f, 0.12f); }
+        s[5] = SY_K(0.002f);
+        break; }
+    }
+}
+
+static float sySample(int id, int i, int n)
+{
+    SyCtx *c = &syCx[id];
+    SyMode *m = c->m;
+    float *s = c->s, v = 0.0f, x, e, ex;
+    const float t = (float)i * (1.0f / SFX_HZ);
+    switch (id) {
+    case SFX_HIT:
+        ex = syAt(i, 0); x = nz(); e = s[6]; s[6] *= s[5];
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], ex) + syMrun(&m[3], ex) + 1.2f * e * sySvf(&s[0], &s[1], s[4], 0.35f, x, 1);
+        break;
+    case SFX_BALL:
+        ex = syAt(i, 0); x = nz(); e = s[6]; s[6] *= s[5];
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], ex) + syMrun(&m[3], ex) + syMrun(&m[4], ex) + 0.5f * e * (x - s[0]);
+        s[0] = x;
+        break;
+    case SFX_CUSHION:
+        ex = syAt(i, 0); x = nz(); e = s[6]; s[6] *= s[5];
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], ex) + syMrun(&m[3], ex)
+          + 0.9f * e * sySvf(&s[0], &s[1], s[4], 0.8f, x, 0) + 0.45f * s[9] * sySvf(&s[2], &s[3], s[7], 0.4f, x, 1);
+        s[9] *= s[8];
+        break;
+    case SFX_POCKET: {
+        float amp, tri;
+        x = nz();
+        ex = syAt(i, 0);
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], syAt(i, SY_MS(95)));
+        amp = i == SY_MS(330) ? 1.0f : (i == SY_MS(430) ? 0.7f : (i == SY_MS(520) ? 0.5f : 0.0f));
+        v += syMrun(&m[3], amp) + syMrun(&m[4], amp);
+        if (i == SY_MS(30)) s[3] = 1.0f;
+        if (i == SY_MS(300)) s[8] = 1.0f;
+        s[3] *= s[5]; s[4] += 0.02f * (s[3] - s[4]);                   /* rolar na rede: ruido grave que sobe rapido e cai devagar */
+        s[2] += 18.0f / SFX_HZ; if (s[2] >= 1.0f) s[2] -= 1.0f;
+        tri = s[2] < 0.5f ? s[2] * 2.0f : 2.0f - s[2] * 2.0f;
+        v += 1.6f * s[4] * (0.55f + 0.45f * tri) * sySvf(&s[0], &s[1], s[10], 0.5f, x, 1);
+        s[8] *= s[9];                                                   /* rolar na calha */
+        v += 0.9f * s[8] * sySvf(&s[6], &s[7], s[11], 0.5f, x, 1);
+        break; }
+    case SFX_MOVE:
+        ex = syAt(i, 0); x = nz(); e = s[6]; s[6] *= s[5];
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], ex) + 0.25f * e * (x - s[0]);
+        s[0] = x;
+        break;
+    case SFX_OK:
+        v = syBellRun(&m[0], syAt(i, 0)) + syBellRun(&m[4], syAt(i, SY_MS(80)));
+        break;
+    case SFX_BACK:
+        v = syBellRun(&m[0], syAt(i, 0)) + syBellRun(&m[4], syAt(i, SY_MS(55)));
+        break;
+    case SFX_SAVE:
+        ex = i == 0 ? 1.0f : (i == SY_MS(28) ? 0.7f : (i == SY_MS(56) ? 0.8f : 0.0f));
+        v = syMrun(&m[0], ex) + syMrun(&m[1], ex)
+          + syBellRun(&m[2], syAt(i, SY_MS(110))) + syBellRun(&m[6], syAt(i, SY_MS(190))) + syBellRun(&m[10], syAt(i, SY_MS(270))) + syBellRun(&m[14], syAt(i, SY_MS(350)));
+        break;
+    case SFX_WIN: {
+        static const int T0[4] = { 0, 110, 220, 330 };
+        int k, ch = (i == SY_MS(470));
+        for (k = 0; k < 4; k++) {
+            ex = syAt(i, SY_MS(T0[k]));
+            v += syMrun(&m[k * 3], ex) + syMrun(&m[k * 3 + 1], ex) + syMrun(&m[k * 3 + 2], ex);
+            v += syMrun(&m[12 + k * 2], ch ? 1.0f : 0.0f) + syMrun(&m[13 + k * 2], ch ? 1.0f : 0.0f);
+        }
+        break; }
+    case SFX_LOSE: {
+        static const float F[4] = { 233.08f, 220.0f, 207.65f, 196.0f };
+        int k = t < 0.25f ? 0 : (t < 0.5f ? 1 : (t < 0.75f ? 2 : 3));
+        float st = k * 0.25f, u = (t - st) / (k == 3 ? 0.35f : 0.25f), f, w, a, saw;
+        if (i == SY_MS(0) || i == SY_MS(250) || i == SY_MS(500) || i == SY_MS(750)) { s[3] = 1.0f; s[4] = SY_K(k == 3 ? 0.42f : 0.30f); }
+        f = F[k];
+        if (k == 3) f *= 1.0f - 0.12f * (u > 1.0f ? 1.0f : u);
+        f *= 1.0f + 0.012f * syTri(s[5]); s[5] += 5.5f / SFX_HZ; if (s[5] >= 1.0f) s[5] -= 1.0f;     /* vibrato */
+        s[0] += f / SFX_HZ; if (s[0] >= 1.0f) s[0] -= 1.0f;
+        s[6] += f * 1.007f / SFX_HZ; if (s[6] >= 1.0f) s[6] -= 1.0f;
+        saw = 0.5f * ((2.0f * s[0] - 1.0f) + (2.0f * s[6] - 1.0f));
+        w = u < 0.35f ? u / 0.35f : 1.0f - (u - 0.35f) / 0.65f * 0.7f; if (w < 0.0f) w = 0.0f;       /* boca do trombone abrindo */
+        a = 0.03f + 0.22f * w;
+        s[1] += a * (saw - s[1]); s[2] += a * (s[1] - s[2]);
+        e = s[3]; s[3] *= s[4];
+        v = 0.9f * e * s[2] * (t - st < 0.02f ? (t - st) / 0.02f : 1.0f);
+        break; }
+    case SFX_FOUL: {
+        int win = (i < SY_MS(150)) ? 1 : ((i >= SY_MS(200) && i < SY_MS(380)) ? 2 : 0);
+        float f = win == 2 ? 96.0f : 130.0f, target = win ? 1.0f : 0.0f, sq;
+        if (i == 0 || i == SY_MS(200)) s[3] = 1.0f;
+        s[0] += f / SFX_HZ; if (s[0] >= 1.0f) s[0] -= 1.0f;
+        sq = s[0] < 0.5f ? 1.0f : -1.0f;
+        s[1] += 0.22f * (sq - s[1]); s[2] += 0.22f * (s[1] - s[2]);
+        s[7] += 0.15f * (target - s[7]);
+        v = 0.9f * s[7] * s[3] * s[2] + syMrun(&m[0], syAt(i, 0)) + syMrun(&m[0], syAt(i, SY_MS(200)));
+        s[3] *= s[4];
+        break; }
+    case SFX_CHALK: {
+        static const int W0[3] = { 20, 150, 280 };
+        int k, in = -1;
+        float u, env = 0.0f, tri, gr;
+        for (k = 0; k < 3; k++) if (i >= SY_MS(W0[k]) && i < SY_MS(W0[k] + 120)) in = k;
+        if (in >= 0) { u = (float)(i - SY_MS(W0[in])) / (float)SY_MS(120); env = 4.0f * u * (1.0f - u); }
+        s[2] += 14.0f / SFX_HZ; if (s[2] >= 1.0f) s[2] -= 1.0f;
+        tri = s[2] < 0.5f ? s[2] * 2.0f : 2.0f - s[2] * 2.0f;
+        x = nz(); gr = x > 0.4f ? x * 1.5f : x * 0.15f;                   /* granulado: de vez em quando um grao de giz */
+        v = 1.3f * env * (0.5f + 0.5f * tri) * sySvf(&s[0], &s[1], s[4], 0.5f, gr, 1);
+        ex = syAt(i, SY_MS(430));
+        v += syMrun(&m[0], ex) + syMrun(&m[1], ex) + syMrun(&m[2], ex);
+        break; }
+    case SFX_ABIL: {
+        float f = s[3], a, sw, sp;
+        (void)sp;
+        if (t < 0.5f) { s[3] *= s[4]; a = t < 0.03f ? t / 0.03f : 1.0f; s[5] = a; }
+        else s[5] *= s[6];
+        s[0] += f / SFX_HZ; if (s[0] >= 1.0f) s[0] -= 1.0f;
+        s[1] += f * 1.005f / SFX_HZ; if (s[1] >= 1.0f) s[1] -= 1.0f;
+        s[2] += f * 1.498f / SFX_HZ; if (s[2] >= 1.0f) s[2] -= 1.0f;
+        sw = 0.22f * (syTri(s[0]) + syTri(s[1])) + 0.15f * syTri(s[2]);
+        v = s[5] * sw;
+        {   /* fagulhas: de vez em quando excita um dos tres modos agudos (aplicado na amostra seguinte) */
+            float q0 = s[7], q1 = s[8], q2 = s[9];
+            s[7] = s[8] = s[9] = 0.0f;
+            if (i > SY_MS(60) && i < SY_MS(520) && nz() > 0.996f) { sp = 0.4f + 0.3f * (nz() + 1.0f); s[7 + (int)((nz() + 1.0f) * 1.49f)] = sp; }
+            v += syMrun(&m[0], q0) + syMrun(&m[1], q1) + syMrun(&m[2], q2);
+        }
+        v += syBellRun(&m[3], syAt(i, SY_MS(480)));
+        break; }
+    case SFX_SPIN: {
+        float u = (float)i / (float)n, env = 4.0f * u * (1.0f - u);
+        x = nz();
+        v = 1.6f * env * sySvf(&s[0], &s[1], s[2], 0.12f, x, 1);
+        s[2] *= s[3]; if (s[2] > 0.9f) s[2] = 0.9f;
+        break; }
+    case SFX_FX: {
+        static const int T0[5] = { 0, 60, 120, 190, 270 };
+        int k;
+        for (k = 0; k < 5; k++) { ex = syAt(i, SY_MS(T0[k])); v += syMrun(&m[k * 2], ex) + syMrun(&m[k * 2 + 1], ex); }
+        if (i < SY_MS(350)) { x = nz(); if (x > 0.96f) s[0] = 1.0f; }
+        x = nz();
+        v += 0.5f * s[0] * (x - s[1]); s[1] = x; s[0] *= s[5];
+        break; }
+    }
+    return v;
+}
+
+static const float GN[SFX_COUNT] = { 0.593f, 0.962f, 0.735f, 1.131f, 0.638f, 0.701f, 0.712f, 0.644f, 1.162f, 0.260f, 0.448f, 0.631f, 0.654f, 0.128f, 0.471f };   /* ganho de cada efeito (calibrado para ficar no volume dos sons antigos) */      /* ganho de cada efeito (calibrado) */
 static int buildRun(int id, int maxN)
 {
-    static const float DUR[SFX_COUNT] = { 0.14f, 0.10f, 0.16f, 0.55f, 0.06f, 0.30f, 0.24f, 1.20f, 1.10f, 0.45f, 0.28f, 0.55f };
-    const float TP = 6.2831853f;
+    static const float DUR[SFX_COUNT] = { 0.13f, 0.09f, 0.18f, 0.75f, 0.06f, 0.32f, 0.17f, 1.35f, 1.10f, 0.40f, 0.50f, 0.70f, 0.70f, 0.16f, 0.60f };
+    static const int   FI[SFX_COUNT]  = { 2, 2, 2, 2, 8, 12, 12, 12, 24, 24, 24, 24, 12, 24, 12 };   /* entrada suave em amostras (impactos: quase nenhuma) */
     int i, end, n = (int)(DUR[id] * SFX_HZ);
     short *o;
-    float lp, ph;
     if (sfx[id].d) return 1;
     if (!bo[id]) {
         bo[id] = (short *)malloc((size_t)n * sizeof(short));
         if (!bo[id]) return -1;
-        bi[id] = 0; blp[id] = 0.0f; bph[id] = 0.0f;
+        bi[id] = 0;
+        syInit(id);
     }
-    o = bo[id]; lp = blp[id]; ph = bph[id];
+    o = bo[id];
     end = (maxN > 0 && bi[id] + maxN < n) ? bi[id] + maxN : n;
     for (i = bi[id]; i < end; i++) {
-        float t = (float)i / SFX_HZ, v = 0.0f, x;
-        switch (id) {
-        case SFX_HIT:                                        /* "tac" seco do taco: estalo de couro + corpo grave que cai de tom */
-            x = nz(); lp += 0.6f * (x - lp);
-            ph += TP * (140.0f + 90.0f * expf(-t * 60.0f)) / SFX_HZ;
-            v = 0.85f * expf(-t * 30.0f) * sinf(ph) + 0.6f * expf(-t * 60.0f) * sinf(TP * 1250.0f * t)
-              + 0.7f * lp * expf(-t * 220.0f);
-            break;
-        case SFX_BALL:                                       /* "clac" de vidro: bola contra bola, parciais agudas e secas */
-            v = expf(-t * 95.0f) * (0.5f * sinf(TP * 2850.0f * t) + 0.35f * sinf(TP * 4410.0f * t + 0.7f) + 0.2f * sinf(TP * 6100.0f * t))
-              + 0.35f * nz() * expf(-t * 400.0f);
-            break;
-        case SFX_CUSHION:                                    /* "tum" de borracha: grave que desce + sopro curto */
-            x = nz(); lp += 0.10f * (x - lp);
-            ph += TP * (60.0f + 60.0f * expf(-t * 35.0f)) / SFX_HZ;
-            v = 0.95f * expf(-t * 28.0f) * sinf(ph) + 1.1f * lp * expf(-t * 55.0f);
-            break;
-        case SFX_POCKET: {                                   /* bola cai: baque, tres quiques de "toc" e rolar na rede */
-            static const float TB[3] = { 0.025f, 0.17f, 0.29f }, AB[3] = { 0.8f, 0.5f, 0.3f };
-            int k;
-            x = nz(); lp += 0.06f * (x - lp);
-            v = 0.9f * expf(-t * 22.0f) * sinf(TP * 85.0f * t) + 1.8f * lp * expf(-t * 6.5f) * (t < 0.04f ? t / 0.04f : 1.0f);
-            for (k = 0; k < 3; k++) {
-                float tt = t - TB[k];
-                if (tt > 0.0f) v += AB[k] * expf(-tt * 55.0f) * sinf(TP * (480.0f - 90.0f * k) * tt);
-            }
-            break; }
-        case SFX_MOVE:                                       /* "blip" curto e leve de navegacao */
-            v = 0.5f * expf(-t * 60.0f) * (sinf(TP * 1400.0f * t) + 0.25f * sinf(TP * 2800.0f * t));
-            break;
-        case SFX_OK: {                                       /* confirmar: "ding-ding" de sino (do alto -> sol alto) */
-            float t2 = t - 0.09f;
-            v = expf(-t * 15.0f) * (0.4f * sinf(TP * 1046.5f * t) + 0.18f * sinf(TP * 2888.0f * t) * expf(-t * 25.0f));
-            if (t2 > 0.0f) v += expf(-t2 * 13.0f) * (0.42f * sinf(TP * 1568.0f * t2) + 0.18f * sinf(TP * 4328.0f * t2) * expf(-t2 * 25.0f));
-            break; }
-        case SFX_BACK: {                                     /* voltar: "bloop" que escorrega para baixo */
-            float f = 300.0f + 520.0f * expf(-t * 11.0f);
-            ph += TP * f / SFX_HZ;
-            v = 0.5f * expf(-t * 8.0f) * (sinf(ph) + 0.2f * sinf(2.0f * ph));
-            break; }
-        case SFX_WIN: {                                      /* fanfarra: do-mi-sol-do subindo e acorde final cheio */
-            static const float F[4] = { 523.25f, 659.25f, 783.99f, 1046.5f };
-            if (t < 0.48f) {
-                int k = (int)(t / 0.12f); float tt;
-                if (k > 3) k = 3;
-                tt = t - k * 0.12f;
-                v = 0.4f * expf(-tt * 7.0f) * (sinf(TP * F[k] * t) + 0.35f * sinf(TP * F[k] * 2.0f * t) + 0.15f * sinf(TP * F[k] * 3.0f * t));
-            } else {
-                float tt = t - 0.48f, e = expf(-tt * 2.8f) * (tt < 0.01f ? tt / 0.01f : 1.0f);
-                v = 0.22f * e * (sinf(TP * F[0] * t) + sinf(TP * F[1] * t) + sinf(TP * F[2] * t) + sinf(TP * F[3] * t))
-                  + 0.1f * e * sinf(TP * F[3] * 2.0f * t);
-            }
-            break; }
-        case SFX_LOSE: {                                     /* "wah wah wah wahhh": trombone triste descendo */
-            static const float F[4] = { 233.08f, 220.0f, 207.65f, 196.0f };
-            int k = (int)(t / 0.25f); float tt, f, w;
-            if (k > 3) k = 3;
-            tt = t - k * 0.25f;
-            f = F[k] * (1.0f + 0.012f * sinf(TP * 6.0f * t));
-            if (k == 3) f *= 1.0f - 0.12f * (tt / 0.35f);
-            ph += TP * f / SFX_HZ;
-            w = 0.45f + 0.55f * (0.5f + 0.5f * sinf(TP * 3.5f * tt - 1.0f));
-            v = 0.42f * (k == 3 ? expf(-tt * 2.4f) : expf(-tt * 3.0f)) * (sinf(ph) + w * 0.6f * sinf(2.0f * ph) + w * 0.35f * sinf(3.0f * ph));
-            break; }
-        case SFX_FOUL: {                                     /* buzina de erro: dois "bzzt" graves */
-            float sq = fmodf(t * 120.0f, 1.0f) < 0.5f ? 1.0f : -1.0f, tt = t < 0.2f ? t : t - 0.2f;
-            lp += 0.25f * (sq - lp);
-            v = 0.3f * lp * (t < 0.15f || (t > 0.2f && t < 0.38f) ? 1.0f : 0.0f) * expf(-tt * 3.0f);
-            break; }
-        case SFX_CHALK:                                      /* giz: tres raspadas rapidas */
-            x = nz(); lp += 0.35f * (x - lp);
-            v = 0.7f * (x - lp) * sinf(3.14159f * t / DUR[id]) * (0.35f + 0.65f * fabsf(sinf(TP * 5.5f * t)));
-            break;
-        case SFX_ABIL: {                                     /* poder ativado: varredura subindo com brilho */
-            float f = 300.0f * expf(1.79f * t / DUR[id]), e = sinf(3.14159f * t / DUR[id]);
-            ph += TP * f / SFX_HZ;
-            v = 0.42f * e * (sinf(ph) + 0.5f * sinf(2.0f * ph)) + (t > 0.35f ? 0.18f * expf(-(t - 0.35f) * 9.0f) * sinf(TP * 2637.0f * t) : 0.0f);
-            break; }
-        }
-        {   /* entrada/saida suaves (1 ms / 6 ms): sem estalo no comeco e no fim do efeito */
-            float fi = (float)i / (SFX_HZ * 0.001f), fo = (float)(n - 1 - i) / (SFX_HZ * 0.006f);
-            if (fi < 1.0f) v *= fi;
-            if (fo < 1.0f) v *= fo;
-        }
+        float v = sySample(id, i, n) * GN[id], fi = (float)i / (float)FI[id], fo = (float)(n - 1 - i) / (SFX_HZ * 0.006f);
+        if (fi < 1.0f) v *= fi;
+        if (fo < 1.0f) v *= fo;
         v = v / (1.0f + 0.6f * fabsf(v));                    /* saturacao suave: picos nao estouram */
         o[i] = (short)(v * 26000.0f);
     }
-    bi[id] = end; blp[id] = lp; bph[id] = ph;
+    bi[id] = end;
     if (end < n) return 0;
     sfx[id].d = o; sfx[id].len = n; bo[id] = NULL;
     return 1;
@@ -432,6 +605,7 @@ void sfxPlay(int id, int vol)
         int pit = 256, pan = 0;
         if (id == SFX_HIT || id == SFX_BALL || id == SFX_CUSHION) { pit = 256 + (int)(rand() % 29) - 14; pan = (int)(rand() % 97) - 48; }
         else if (id == SFX_POCKET) { pit = 256 + (int)(rand() % 17) - 8; pan = (int)(rand() % 65) - 32; }
+        else if (id == SFX_MOVE || id == SFX_CHALK || id == SFX_SPIN || id == SFX_FX) { pit = 256 + (int)(rand() % 13) - 6; }
         v->pr = pit; v->gl = 256 - (pan > 0 ? pan : 0); v->gr = 256 + (pan < 0 ? pan : 0);
     }                            /* 100 -> 200/256 (deixa folga para somar com a musica) */
 }

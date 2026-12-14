@@ -681,6 +681,7 @@ static void shoot(float p)
     b[0].vx = cosf(a) * p * MAXV * cuePowMul(hitCue) * pm;
     b[0].vy = sinf(a) * p * MAXV * cuePowMul(hitCue) * pm;
     SFX(SFX_HIT, 35 + (int)(p * 65.0f));                 /* toc do taco na bola */
+    { float se = fabsf(spinSel) > fabsf(spinV) ? fabsf(spinSel) : fabsf(spinV); if (se > 0.2f) SFX(SFX_SPIN, 35 + (int)(se * 45.0f)); }   /* tacada com efeito: "zip" do giro */
     spinCur = spinSel * (0.8f + 0.2f * ch); spinK = cueSpinK(hitCue); spinSel = 0;
     spinVCur = spinV * (0.8f + 0.2f * ch); spinVK = cueVSpin(hitCue); spinV = 0;
     if (abilCD[cur] > 0) abilCD[cur]--;

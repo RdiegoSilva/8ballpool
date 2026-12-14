@@ -2903,6 +2903,7 @@ static void shoot(float p)
     b[0].vx = cosf(a) * p * MAXV * cuePowMul(hitCue) * pm;
     b[0].vy = sinf(a) * p * MAXV * cuePowMul(hitCue) * pm;
     SFX(SFX_HIT, 35 + (int)(p * 65.0f));                 /* toc do taco na bola */
+    { float se = fabsf(spinSel) > fabsf(spinV) ? fabsf(spinSel) : fabsf(spinV); if (se > 0.2f) SFX(SFX_SPIN, 35 + (int)(se * 45.0f)); }   /* tacada com efeito: "zip" do giro */
     spinCur = spinSel * (0.8f + 0.2f * ch); spinK = cueSpinK(hitCue); spinSel = 0;
     spinVCur = spinV * (0.8f + 0.2f * ch); spinVK = cueVSpin(hitCue); spinV = 0;
     if (abilCD[cur] > 0) abilCD[cur]--;
@@ -3550,7 +3551,11 @@ static int shLoaded, shSaveFail;
 static u64 CA(int r, int gg, int bb, int a);                          /* definida mais abaixo */
 static float tw(float s, const char *t);
 static int saveIconT, saveIconErr;                    /* icone de "salvando no memory card" (frames restantes / deu erro) */
-static void saveMark(int ok) { saveIconT = 150; saveIconErr = !ok; }
+static void saveMark(int ok)
+{
+    if (saveIconT <= 0) SFX(ok ? SFX_SAVE : SFX_FOUL, ok ? 55 : 45);      /* som so quando o icone aparece (varios saves seguidos nao repetem) */
+    saveIconT = 150; saveIconErr = !ok;
+}
 static void saveIconDraw(void)                        /* canto superior direito: cartao verde = salvo, vermelho = erro */
 {
     int a;
@@ -11306,6 +11311,7 @@ static void pfxBurst(int kind, float x, float y)
     int i, n;
     Pfx *p;
     if (kind <= 0) return;
+    SFX(SFX_FX, 45);                                  /* efeito da cacapa: cintilar (tambem toca na previa da loja) */
     {   static const int NN[13] = { 0, 30, 24, 12, 16, 14, 22, 14, 16, 30, 26, 24, 22 };
         n = NN[kind < 13 ? kind : 3];
     }

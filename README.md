@@ -33,6 +33,23 @@ Cartao **LIGA DOS 21** no menu inicial. Os 21 personagens sao times, divididos e
 - **Save proprio**: `mc0:8BALLREIS/liga.sav` (com checksum; guarda tambem os titulos e o historico). Saves de versoes anteriores nao carregam
 - Codigo em `src/liga_slots.inc` (`ligaNew()`, `ligaPairs()`, `ligaFinishRound()`, `ligaSeasonEnd()`, `cupAuto()`, `natStart()`, `histSync()`) e `src/run_liga_ui.inc` (`ligaPlay()`, `ligaMatchEnd()`, `ligaInput()`, `drawLigaOverlay()`). **Nao foi compilado nem testado no PS2**
 
+## SONS (novos, sintese modal)
+Todos os efeitos sao gerados por codigo em `music.c` (sem arquivos de audio), por **sintese modal**: cada som e um punhado de ressonadores (senos que decaem, calculados so com multiplicacoes) excitados por um impulso e/ou um estalo de ruido filtrado. Soa como madeira, resina, borracha e couro, e e bem mais leve para o PS2 que o `sinf/expf` por amostra.
+| Som | Quando toca |
+|---|---|
+| `SFX_HIT` | taco de couro na bola (a forca muda o volume) |
+| `SFX_BALL` | bola contra bola (clac de resina) |
+| `SFX_CUSHION` | bola na tabela (baque abafado de borracha) |
+| `SFX_POCKET` | bola cai: bate na boca, cai na rede, rola e chega na calha |
+| `SFX_MOVE` / `SFX_OK` / `SFX_BACK` | menu: mover, confirmar (2 notas de sino), voltar |
+| `SFX_SAVE` | gravou no memory card (3 tiques de dados + arpejo de sino); erro de gravacao toca `SFX_FOUL` |
+| `SFX_SPIN` | tacada com efeito na bola ("zip" do giro) |
+| `SFX_FX` | efeito de cacapa da loja (cintilar), tambem na previa da loja |
+| `SFX_ABIL` | poder (varredura com fagulhas e "ting") |
+| `SFX_CHALK` | giz (tres raspadas granuladas e o toque do cubo) |
+| `SFX_WIN` / `SFX_LOSE` / `SFX_FOUL` | vitoria (vibrafone), derrota (trombone), falta (buzina grave) |
+Para ajustar um som, mexa em `syInit()` (frequencias, duracao do decaimento, volume dos modos) e `sySample()` (o que acontece em cada instante); o volume final de cada efeito esta em `GN[]`.
+
 ## MODO DEV (testes da liga)
 Em **OPCOES > SENHAS** digite **4040** para ligar (digite de novo para desligar). Vale ate desligar o console e **nao e salvo**. Para um `.elf` que ja nasce com o modo ligado, compile com `-DDEV_DEFAULT=1`.
 Com ele ligado, no menu da liga aperte **QUADRADO** para abrir o menu DEV:
