@@ -345,7 +345,7 @@ static void drawBallMesh(int id, float x, float y, float r)
         }
 
 #if GFX_AA
-    if (aaLvl >= 2) {   /* contorno liso da silhueta da bola (a malha tem borda serrilhada): anel AA1 em tom escuro do feltro */
+    if (aaLvl >= 1 || r >= 7.0f) {   /* contorno liso (mais contraste com o feltro: bolas mais faceis de ver) da silhueta da bola (a malha tem borda serrilhada): anel AA1 em tom escuro do feltro */
         u64 rc = GS_SETREG_RGBAQ(gFelt[0] * 2 / 5, gFelt[1] * 2 / 5, gFelt[2] * 2 / 5, 0x80, 0x00);
         int k, rn = r > 14.0f ? 32 : 20;
         const float *rt = circ(rn);
@@ -369,6 +369,11 @@ static void drawBallMesh(int id, float x, float y, float r)
         discN(x - r*0.40f, y - r*0.44f, r*0.15f, GS_SETREG_RGBAQ(255, 255, 255, 0x50, 0x00), 6);
     }
     discN(x - r*0.42f, y - r*0.46f, r*0.09f, GS_SETREG_RGBAQ(255, 255, 255, 0x80, 0x00), 4);
+    if (r >= 8.0f) {                                                   /* reflexo da janela/luminaria: faixa clara curva, sutil */
+        discN(x - r*0.30f, y - r*0.50f, r*0.20f, GS_SETREG_RGBAQ(255, 255, 255, 0x2a, 0x00), 6);
+        discN(x - r*0.14f, y - r*0.58f, r*0.13f, GS_SETREG_RGBAQ(255, 255, 255, 0x22, 0x00), 6);
+        discN(x + r*0.02f, y - r*0.60f, r*0.08f, GS_SETREG_RGBAQ(255, 255, 255, 0x1c, 0x00), 4);
+    }
     /* UPGRADE: luz de contorno no lado oposto e reflexo da luminaria */
     discN(x + r*0.58f, y + r*0.46f, r*0.14f, GS_SETREG_RGBAQ(200, 225, 255, 0x30, 0x00), 6);
     discN(x + r*0.35f, y + r*0.66f, r*0.11f, GS_SETREG_RGBAQ(200, 225, 255, 0x24, 0x00), 4);

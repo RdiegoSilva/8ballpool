@@ -1618,10 +1618,12 @@ static void drawShadow(int i)
     float z = b[i].z > 0.0f ? b[i].z : 0.0f;      /* no pulo a sombra fica no chao, menor e mais fraca */
     if (!b[i].in) return;
 #if GFX_SOFT
-    discSoft(b[i].x + 3.0f + z * 0.5f, b[i].y + 3.6f + z * 0.7f, BALL_R * (1.28f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x20 : 0x3c, 0x00, 20);
-    if (z <= 0.0f) discSoft(b[i].x + 1.3f, b[i].y + 2.0f, BALL_R * 0.74f, 0, 8, 3, 0x48, 0x00, 14);   /* sombra de contato */
+    discSoft(b[i].x + 4.4f + z * 0.5f, b[i].y + 5.2f + z * 0.7f, BALL_R * (1.55f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x12 : 0x22, 0x00, 20);   /* penumbra larga */
+    discSoft(b[i].x + 3.0f + z * 0.5f, b[i].y + 3.6f + z * 0.7f, BALL_R * (1.28f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x24 : 0x44, 0x00, 20);
+    if (z <= 0.0f) discSoft(b[i].x + 1.2f, b[i].y + 1.9f, BALL_R * 0.72f, 0, 8, 3, 0x66, 0x00, 14);   /* sombra de contato: nucleo escuro */
     return;
 #endif
+    discN(b[i].x + 4.8f + z * 0.5f, b[i].y + 5.6f + z * 0.7f, BALL_R * (1.34f - z * 0.012f), GS_SETREG_RGBAQ(0, 18, 8, z > 0.0f ? 0x06 : 0x0c, 0x00), 12);   /* penumbra */
     discN(b[i].x + 3.6f + z * 0.5f, b[i].y + 4.2f + z * 0.7f, BALL_R * (1.10f - z * 0.012f),
           GS_SETREG_RGBAQ(0, 18, 8, z > 0.0f ? 0x0c : 0x14, 0x00), 12);
     discN(b[i].x + 2.4f + z * 0.5f, b[i].y + 3.0f + z * 0.7f, BALL_R * (0.96f - z * 0.010f),
@@ -2020,7 +2022,7 @@ static void drawBallMesh(int id, float x, float y, float r)
         }
 
 #if GFX_AA
-    if (aaLvl >= 2) {   /* contorno liso da silhueta da bola (a malha tem borda serrilhada): anel AA1 em tom escuro do feltro */
+    if (aaLvl >= 1 || r >= 7.0f) {   /* contorno liso (mais contraste com o feltro: bolas mais faceis de ver) da silhueta da bola (a malha tem borda serrilhada): anel AA1 em tom escuro do feltro */
         u64 rc = GS_SETREG_RGBAQ(gFelt[0] * 2 / 5, gFelt[1] * 2 / 5, gFelt[2] * 2 / 5, 0x80, 0x00);
         int k, rn = r > 14.0f ? 32 : 20;
         const float *rt = circ(rn);
@@ -2044,6 +2046,11 @@ static void drawBallMesh(int id, float x, float y, float r)
         discN(x - r*0.40f, y - r*0.44f, r*0.15f, GS_SETREG_RGBAQ(255, 255, 255, 0x50, 0x00), 6);
     }
     discN(x - r*0.42f, y - r*0.46f, r*0.09f, GS_SETREG_RGBAQ(255, 255, 255, 0x80, 0x00), 4);
+    if (r >= 8.0f) {                                                   /* reflexo da janela/luminaria: faixa clara curva, sutil */
+        discN(x - r*0.30f, y - r*0.50f, r*0.20f, GS_SETREG_RGBAQ(255, 255, 255, 0x2a, 0x00), 6);
+        discN(x - r*0.14f, y - r*0.58f, r*0.13f, GS_SETREG_RGBAQ(255, 255, 255, 0x22, 0x00), 6);
+        discN(x + r*0.02f, y - r*0.60f, r*0.08f, GS_SETREG_RGBAQ(255, 255, 255, 0x1c, 0x00), 4);
+    }
     /* UPGRADE: luz de contorno no lado oposto e reflexo da luminaria */
     discN(x + r*0.58f, y + r*0.46f, r*0.14f, GS_SETREG_RGBAQ(200, 225, 255, 0x30, 0x00), 6);
     discN(x + r*0.35f, y + r*0.66f, r*0.11f, GS_SETREG_RGBAQ(200, 225, 255, 0x24, 0x00), 4);
@@ -6472,6 +6479,15 @@ static void drawTable(void)
     line(TX0 - 25, TY0 - 25, TX0 - 25, TY1 + 25, whi);
     line(TX0 - 25, TY1 + 25, TX1 + 25, TY1 + 25, wlo);
     line(TX1 + 25, TY0 - 25, TX1 + 25, TY1 + 25, wlo);
+    {   /* incrustacao: friso escuro com filete de luz e linha dourada fina junto da tabela */
+        float o1 = 14.0f, o2 = 13.0f, o3 = 5.0f;
+        line(TX0 - o1, TY0 - o1, TX1 + o1, TY0 - o1, CA(0, 0, 0, 0x44));  line(TX0 - o1, TY1 + o1, TX1 + o1, TY1 + o1, CA(0, 0, 0, 0x44));
+        line(TX0 - o1, TY0 - o1, TX0 - o1, TY1 + o1, CA(0, 0, 0, 0x44));  line(TX1 + o1, TY0 - o1, TX1 + o1, TY1 + o1, CA(0, 0, 0, 0x44));
+        line(TX0 - o2, TY0 - o2, TX1 + o2, TY0 - o2, CA(255, 235, 190, 0x1c));  line(TX0 - o2, TY1 + o2, TX1 + o2, TY1 + o2, CA(255, 235, 190, 0x1c));
+        line(TX0 - o2, TY0 - o2, TX0 - o2, TY1 + o2, CA(255, 235, 190, 0x1c));  line(TX1 + o2, TY0 - o2, TX1 + o2, TY1 + o2, CA(255, 235, 190, 0x1c));
+        line(TX0 - o3, TY0 - o3, TX1 + o3, TY0 - o3, CA(226, 172, 44, 0x38));  line(TX0 - o3, TY1 + o3, TX1 + o3, TY1 + o3, CA(226, 172, 44, 0x38));
+        line(TX0 - o3, TY0 - o3, TX0 - o3, TY1 + o3, CA(226, 172, 44, 0x38));  line(TX1 + o3, TY0 - o3, TX1 + o3, TY1 + o3, CA(226, 172, 44, 0x38));
+    }
 #else
     /* moldura de madeira em camadas (bisel) */
     rect(TX0 - 30, TY0 - 30, TX1 + 30, TY1 + 30, w0);
@@ -6569,12 +6585,17 @@ static void drawTable(void)
             (void)a0; (void)a1; (void)arcBand;                                         /* sem chapa prateada: buraco direto na madeira, como no 8 Ball Pool */
         }
 #if TABLE_3D
+        discN(px + 0.8f, py + 1.1f, r0 + 4.0f, CA(0, 0, 0, 0x30), 28);               /* sombra do aro na madeira */
+        discN(px, py, r0 + 3.2f, COL(58, 62, 74), 28);                               /* aro cromado: borda escura, metal claro e filete */
+        discN(px - 0.4f, py - 0.5f, r0 + 2.6f, COL(170, 176, 192), 28);
+        discN(px + 0.4f, py + 0.5f, r0 + 2.0f, COL(86, 90, 104), 28);
         discN(px + 0.9f, py + 1.1f, r0 + 2.2f, CA(0, 0, 0, 0x2c), 28);               /* aro: sombra embaixo-direita */
         discN(px - 0.8f, py - 0.9f, r0 + 2.0f, CA(255, 255, 255, 0x22), 28);         /* aro: luz em cima-esquerda */
 #endif
         discN(px, py, r0 + 1.0f, CA(0, 0, 0, 0x30), 28);                             /* contorno escuro */
         discN(px, py, r0, shade(T->wood, 0.34f, 0), 28);                             /* boca: vinho nas bordas */
         discN(px + 0.9f, py + 1.1f, r0 * 0.86f, shade(T->wood, 0.20f, 0), 28);       /* degrade para o fundo */
+        discN(px + 1.2f, py + 1.5f, r0 * 0.78f, shade(T->wood, 0.12f, 0), 28);     /* parede interna do buraco */
         discN(px + 1.8f, py + 2.2f, r0 * 0.68f, COL(8,3,4), 28);
         discN(px + 2.6f, py + 3.1f, r0 * 0.48f, COL(0,0,0), 24);                     /* fundo preto */
     }
@@ -7226,7 +7247,7 @@ static void drawPowerBar(void)
     int k, r, gg, b;
     char buf[16];
 
-    hbox(bx - 5.0f, by0 - 5.0f, bx + bw + 5.0f, by1 + 5.0f, CA(214, 204, 184, 0xa0), CA(10, 10, 18, 0x9c));      /* caixa do medidor */
+    hbox(bx - 5.0f, by0 - 5.0f, bx + bw + 5.0f, by1 + 5.0f, CA(226, 172, 44, 0xc0), CA(6, 8, 16, 0xa4));      /* caixa do medidor */
     for (k = 0; k < NB; k++) {                                        /* blocos (k = 0 e o de baixo) */
         float yb = by1 - k * (bh + gap), yt = yb - bh;
         float frac = (lv - (float)k / NB) * NB;                        /* quanto deste bloco esta aceso (0 a 1) */
@@ -7272,20 +7293,21 @@ static void drawSpinIndicator(void)
 {
     const float cx = 36.0f, cy = 406.0f, r = 13.0f;
     float px = cx + spinSel * (r - 5.0f), py = cy - spinV * (r - 5.0f);
-    hbox(6, 387, 64, 445, CA(70, 78, 96, 0x60), CA(8, 12, 22, 0x70));          /* painel do efeito / pulo */
+    hbox(6, 387, 64, 445, CA(226, 172, 44, 0xa0), CA(6, 9, 18, 0x80));          /* painel do efeito / pulo (moldura dourada) */
     discN(cx, cy, r + 2.8f, COL(22,26,38), 20);                       /* aro: escuro, filete claro, escuro */
-    discN(cx, cy, r + 1.8f, COL(150,158,174), 20);
+    discN(cx, cy, r + 1.8f, COL(232,184,64), 20);
     discN(cx, cy, r + 0.9f, COL(30,34,46), 20);
     discN(cx, cy, r, COL(176,178,184), 20);                           /* bola: base, corpo e brilho */
     discN(cx - r * 0.10f, cy - r * 0.10f, r * 0.90f, COL(228,228,226), 20);
     discN(cx - r * 0.18f, cy - r * 0.20f, r * 0.62f, COL(248,248,246), 16);
     discN(cx - r * 0.38f, cy - r * 0.42f, r * 0.20f, COL(255,255,255), 8);
-    line(cx, cy - r + 1.5f, cx, cy + r - 1.5f, CA(120,124,134,0x40));  /* mira fina */
-    line(cx - r + 1.5f, cy, cx + r - 1.5f, cy, CA(120,124,134,0x40));
+    line(cx, cy - r + 1.5f, cx, cy + r - 1.5f, CA(190,60,60,0x78));  /* mira fina */
+    line(cx - r + 1.5f, cy, cx + r - 1.5f, cy, CA(190,60,60,0x78));
+    discN(cx, cy, r * 0.42f, CA(190,60,60,0x24), 14);              /* miolo da mira */
     discN(px, py, 4.0f, COL(255,255,255), 10);                        /* ponto: contorno branco + vermelho */
     discN(px, py, 3.0f, COL(214,34,40), 10);
     discN(px - 0.8f, py - 0.9f, 1.0f, COL(255,150,150), 6);
-    text(8, 424, 0.3f, COL(200,200,205), "EFEITO");
+    text(8, 424, 0.3f, COL(255,226,150), "EFEITO");
     text(8, 435, 0.3f, jumpArm ? (((menuT / 10) & 1) ? COL(120,255,150) : COL(60,200,100)) : COL(95,100,112), "PULO");
 }
 
@@ -7473,6 +7495,30 @@ static void hudText(float x, float y, float sc, u64 c, const char *t, float maxw
     text(x, y, sc, c, t);
 }
 
+/* barra de forca horizontal estilo taco: degrade verde > amarelo > laranja > vermelho, brilho no topo e taco no fim */
+static void drawPowerH(void)
+{
+    const float x0 = 458.0f, x1 = 562.0f, y0 = 424.0f, y1 = 434.0f;
+    float lv = barLevel < 0.0f ? 0.0f : (barLevel > 1.0f ? 1.0f : barLevel), fx = x0 + (x1 - x0) * lv;
+    int k, n = 26, r, gg, bl;
+    hbox(454, 420, 594, 438, CA(226, 172, 44, 0xa0), CA(8, 12, 22, 0x80));
+    rect(x0, y0, x1, y1, COL(24, 20, 30));
+    for (k = 0; k < n; k++) {
+        float sa = x0 + (x1 - x0) * k / n, sb = x0 + (x1 - x0) * (k + 1) / n - 1.0f;
+        if (sa >= fx) break;
+        if (sb > fx) sb = fx;
+        pbZone(((float)k + 0.5f) / n, &r, &gg, &bl);
+        rect(sa, y0, sb, y1, COL(r, gg, bl));
+        rect(sa, y0, sb, y0 + 2.5f, CA(255, 255, 255, 0x3a));
+        rect(sa, y1 - 2.0f, sb, y1, CA(0, 0, 0, 0x30));
+    }
+    outlineRect(x0, y0, x1, y1, COL(96, 84, 60));
+    if (lv > 0.0f) rect(fx - 1.0f, y0 - 2.0f, fx + 1.0f, y1 + 2.0f, COL(255, 255, 255));
+    beam(564.0f, 433.0f, 592.0f, 423.0f, 2.8f, COL(222, 170, 100));            /* taco */
+    beam(564.0f, 433.0f, 570.0f, 430.9f, 2.8f, COL(130, 195, 255));
+    beam(584.0f, 426.1f, 592.0f, 423.0f, 2.8f, COL(70, 46, 26));
+}
+
 static void drawHUD(void)
 {
     float x;
@@ -7485,23 +7531,37 @@ static void drawHUD(void)
     drawChalkIndicator();
 
     /* barra inferior: mensagem + teclas + taco equipado */
-    hbox(70, 396, 598, 443, CA(70, 78, 96, 0x60), CA(8, 12, 22, 0x70));
+    hbox(70, 396, 598, 443, CA(226, 172, 44, 0x90), CA(6, 9, 18, 0x80));
+    rect(76, 397, 596, 398.5f, CA(255, 236, 150, 0x30));                         /* filete de luz no topo */
     rect(70, 396, 74, 443, cur == 0 ? COL(80,140,225) : COL(225,90,92));          /* faixa na cor de quem joga */
     rect(74, 396, 598, 398, CA(255, 215, 60, 0x60));
     rect(74, 398, 448, 410, cur == 0 ? CA(80, 140, 225, 0x14) : CA(225, 90, 92, 0x14));
     rect(448, 401, 449, 438, CA(120, 130, 150, 0x40));                           /* divisoria: dicas | taco e poder */
-    if (msgTimer > 0) {                                                          /* linha de cima: mensagem */
-        float msc = 0.42f, mw = tw(msc, msg);
+    if (msgTimer > 0) {                                                          /* linha de cima: mensagem numa capsula dourada com icone */
+        float msc = 0.38f, mw = tw(msc, msg), lx, cyc = 405.5f;
         msgTimer--;
-        if (mw > 360.0f) msc *= 360.0f / mw;
-        text(259.0f - tw(msc, msg) * 0.5f, 401, msc, COL(255,235,110), msg);
+        if (mw > 330.0f) msc *= 330.0f / mw;
+        mw = tw(msc, msg); lx = 259.0f - (mw + 32.0f) * 0.5f;
+        hbox(lx, 399, lx + mw + 32.0f, 412, CA(255, 200, 60, 0xb0), CA(34, 22, 4, 0x90));
+        rect(lx + 2, 400, lx + mw + 30.0f, 401.5f, CA(255, 240, 170, 0x28));
+        discN(lx + 10.0f, cyc, 4.8f, COL(30,22,6), 14);                           /* icone: bola dourada */
+        discN(lx + 10.0f, cyc, 4.0f, COL(255,205,60), 14);
+        discN(lx + 10.0f, cyc, 1.7f, COL(30,22,6), 8);
+        discN(lx + 8.6f, cyc - 1.4f, 1.0f, COL(255,250,210), 6);
+        text(lx + 20.0f, 401, msc, COL(255,238,120), msg);
     } else if (state == S_AIM && curse[cur]) {                                   /* MALDICAO sobre quem esta mirando */
         const char *ct = "AMALDICOADO: MIRA INVERTIDA!";
         text(259.0f - tw(0.34f, ct) * 0.5f, 402, 0.34f, ((menuT / 10) & 1) ? COL(215,150,255) : COL(150,70,230), ct);
     } else {
         char vt[40];
-        if (training) strcpy(vt, "TREINO LIVRE"); else sprintf(vt, "VEZ DE %s", pname(cur));
-        text(259.0f - tw(0.34f, vt) * 0.5f, 402, 0.34f, COL(150,158,175), vt);
+        float vw, vx0;
+        u64 vc = (training || cur == 0) ? COL(80,140,225) : COL(225,90,92);
+        if (training) strcpy(vt, "TREINO LIVRE"); else sprintf(vt, "VEZ: %s", pname(cur));
+        vw = tw(0.26f, vt); vx0 = 259.0f - (vw + 24.0f) * 0.5f;                 /* ficha pequena com ponto pulsante na cor de quem joga */
+        hbox(vx0, 400, vx0 + vw + 24.0f, 412, CA(80, 90, 110, 0x80), CA(10, 14, 26, 0x78));
+        discN(vx0 + 9.0f, 406.0f, ((menuT / 24) & 1) ? 3.6f : 3.0f, vc, 12);
+        discN(vx0 + 8.2f, 405.0f, 1.0f, COL(255,255,255), 6);
+        text(vx0 + 17.0f, 402, 0.26f, COL(205,212,226), vt);
     }
 
     x = 80.0f;
@@ -7622,7 +7682,8 @@ static void drawHUD(void)
         outlineRect(454, 400, 594, 415, ac);
         hudText(458.0f, 403.0f, 0.28f, ac, ab, 132.0f);
     }
-    if (state == S_AIM || state == S_CUES) {                                      /* taco equipado */
+    if (barLevel > 0.02f && (state == S_AIM || state == S_STRIKE || state == S_ROLL)) drawPowerH();   /* forca: barra com taco */
+    else if (state == S_AIM || state == S_CUES) {                                      /* taco equipado */
         const CueDef *cd = &CUES[curCue()];
         rect(454, 420, 594, 438, CA(14, 20, 34, 0x70));
         outlineRect(454, 420, 594, 438, COL(80,88,100));

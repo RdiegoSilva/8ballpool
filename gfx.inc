@@ -1033,10 +1033,12 @@ static void drawShadow(int i)
     float z = b[i].z > 0.0f ? b[i].z : 0.0f;      /* no pulo a sombra fica no chao, menor e mais fraca */
     if (!b[i].in) return;
 #if GFX_SOFT
-    discSoft(b[i].x + 3.0f + z * 0.5f, b[i].y + 3.6f + z * 0.7f, BALL_R * (1.28f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x20 : 0x3c, 0x00, 20);
-    if (z <= 0.0f) discSoft(b[i].x + 1.3f, b[i].y + 2.0f, BALL_R * 0.74f, 0, 8, 3, 0x48, 0x00, 14);   /* sombra de contato */
+    discSoft(b[i].x + 4.4f + z * 0.5f, b[i].y + 5.2f + z * 0.7f, BALL_R * (1.55f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x12 : 0x22, 0x00, 20);   /* penumbra larga */
+    discSoft(b[i].x + 3.0f + z * 0.5f, b[i].y + 3.6f + z * 0.7f, BALL_R * (1.28f - z * 0.012f), 0, 14, 6, z > 0.0f ? 0x24 : 0x44, 0x00, 20);
+    if (z <= 0.0f) discSoft(b[i].x + 1.2f, b[i].y + 1.9f, BALL_R * 0.72f, 0, 8, 3, 0x66, 0x00, 14);   /* sombra de contato: nucleo escuro */
     return;
 #endif
+    discN(b[i].x + 4.8f + z * 0.5f, b[i].y + 5.6f + z * 0.7f, BALL_R * (1.34f - z * 0.012f), GS_SETREG_RGBAQ(0, 18, 8, z > 0.0f ? 0x06 : 0x0c, 0x00), 12);   /* penumbra */
     discN(b[i].x + 3.6f + z * 0.5f, b[i].y + 4.2f + z * 0.7f, BALL_R * (1.10f - z * 0.012f),
           GS_SETREG_RGBAQ(0, 18, 8, z > 0.0f ? 0x0c : 0x14, 0x00), 12);
     discN(b[i].x + 2.4f + z * 0.5f, b[i].y + 3.0f + z * 0.7f, BALL_R * (0.96f - z * 0.010f),
