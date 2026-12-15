@@ -87,7 +87,11 @@ static void renderSkin(int id, int ox, int oy)
             if (id > 0) {
                 int col = skinCol[id];
                 cr = BC[col][0]; cg = BC[col][1]; cb = BC[col][2];
-                if (skinStripe[id] && fabsf(y) > 0.55f) { cr = 245; cg = 245; cb = 238; }
+                { float lm = cr * 0.30f + cg * 0.59f + cb * 0.11f;                 /* cores mais vivas */
+                  cr = lm + (cr - lm) * 1.18f; cg = lm + (cg - lm) * 1.18f; cb = lm + (cb - lm) * 1.18f;
+                  cr = fminf(fmaxf(cr, 0.0f), 255.0f); cg = fminf(fmaxf(cg, 0.0f), 255.0f); cb = fminf(fmaxf(cb, 0.0f), 255.0f); }
+                if (skinStripe[id] && fabsf(y) > 0.50f) { cr = 252; cg = 252; cb = 246; }
+                else if (skinStripe[id] && fabsf(y) > 0.46f) { cr *= 0.72f; cg *= 0.72f; cb *= 0.72f; }   /* friso escuro: separa a listra do branco */
                 if (skinStyleEff == 2) {                             /* PLANETAS: faixas e anel */
                     float bd = 0.80f + 0.20f * sinf(y * 14.0f + id * 1.3f) + 0.08f * sinf(y * 33.0f + x * 6.0f);
                     if (fabsf(y) < 0.05f) bd = 1.35f;
@@ -103,9 +107,9 @@ static void renderSkin(int id, int ox, int oy)
                     float gu[4] = { x, -z, -x, z };
                     float gv = -y;
                     for (k = 0; k < 4; k++)
-                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? 0.36f : 0.016f)) {
+                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? (skinStripe[id] ? 0.25f : 0.4225f) : 0.016f)) {
                             cr = cg = cb = 248;
-                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / 0.60f, gv / 0.60f); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
+                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / (skinStripe[id] ? 0.50f : 0.65f), gv / (skinStripe[id] ? 0.50f : 0.65f)); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
                             break;
                         }
                 }

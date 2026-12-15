@@ -453,16 +453,21 @@ static void vsPortrait(int pl, float cx, float ty, float S, int mood, int t, int
 static void drawOverScreen(void)
 {
     int w = winner, l = 1 - winner, k, pl;
-    int youLost = (mode == 0 && w == 1);                 /* contra o bot e o bot venceu */
-    float tt = (float)overT, ent = tt < 30.0f ? tt / 30.0f : 1.0f, ty = 100.0f, S = 124.0f;
-    float cxs[2] = { 160.0f, 480.0f }, wx = cxs[w], jump = (0.5f + 0.5f * sinf(tt * 0.05f)) * 2.0f * ent;
+    int youLost = (mode == 0 && w == 1);                 /* contra o rival e o rival venceu */
+    float tt = (float)overT, ent = tt < 30.0f ? tt / 30.0f : 1.0f, ty = 84.0f, S = 122.0f;
+    float cxs[2] = { 158.0f, 482.0f }, wx = cxs[w], jump = (0.5f + 0.5f * sinf(tt * 0.05f)) * 2.0f * ent;
     int *ws = mode == 0 ? winsBot : winsVs;
-    const char *hint = tourney ? "X: CONTINUAR" : "X: REVANCHE   START: MENU";
-    const char *tit = (tourney && tRound == tRounds - 1 && (w == 0 || mode == 1)) ? "CAMPEAO" : "VENCEDOR";
+    int camp = (tourney && tRound == tRounds - 1 && (w == 0 || mode == 1));
+    const char *tit = (mode == 0 && !tourney) ? (youLost ? "DERROTA" : "VITORIA") : (camp ? "CAMPEAO" : "VENCEDOR");
     int gv = (charSel[w] == 16);                         /* coveiro venceu */
     char buf[64];
+    int pulse = (int)(0x18 * sinf(tt * 0.12f));
+    u64 gold = youLost ? COL(235, 110, 104) : COL(226, 172, 44);                         /* cor da moldura: dourada (vitoria) ou vermelha (derrota) */
+    u64 goldA = youLost ? CA(235, 110, 104, 0xb0) : CA(226, 172, 44, 0xb0);
+    u64 tcol = youLost ? COL(255, 150, 140) : COL(255, 215, 50);
 
     drawBackdropEx(0);                                   /* mesmo cenario do VS e dos menus */
+    rect(0, 0, 640, 448, CA(0, 0, 10, 0x30));            /* escurece o fundo para destacar o painel */
     for (k = 0; k < 12; k += 2) {                        /* raios girando atras de quem venceu */
         float a0 = tt * 0.012f + k * CPI / 6.0f, a1 = a0 + CPI / 6.0f, cyr = ty + 60.0f;
         tri(wx, cyr, wx + cosf(a0) * 330.0f, cyr + sinf(a0) * 330.0f, wx + cosf(a1) * 330.0f, cyr + sinf(a1) * 330.0f,
@@ -491,60 +496,104 @@ static void drawOverScreen(void)
         }
     }
 
-    /* linha do modo, no topo */
+    /* linha do modo (capsula pequena) */
     if (tourney) sprintf(buf, "TORNEIO - %s", tRoundName(tRound));
-    else sprintf(buf, "%s - %s", mode == 0 ? "CONTRA O BOT" : "2 JOGADORES", GMN[gmode]);
-    textC(14.0f, 0.34f, COL(200, 210, 232), buf);
-
-    /* "VENCEDOR" em dourado em cima de quem ganhou */
+    else sprintf(buf, "%s - %s", mode == 0 ? "CONTRA O RIVAL" : "2 JOGADORES", GMN[gmode]);
     {
-        float ts = 0.95f + 0.03f * sinf(tt * 0.15f), tx = wx - tw(ts, tit) * 0.5f, tyy = 52.0f - (1.0f - ent) * 50.0f;
-        u64 gl = CA(150, 80, 0, 0x50);
-        text(tx - 2, tyy - 2, ts, gl, tit); text(tx + 2, tyy - 2, ts, gl, tit);
-        text(tx - 2, tyy + 2, ts, gl, tit); text(tx + 2, tyy + 3, ts, gl, tit);
-        text(tx, tyy, ts, COL(255, 215, 50), tit);
+        float mw = tw(0.28f, buf) + 24.0f;
+        hbox(320.0f - mw * 0.5f, 6, 320.0f + mw * 0.5f, 21, CA(110, 120, 145, 0x90), CA(6, 9, 18, 0x90));
+        textC(10.0f, 0.28f, COL(200, 210, 232), buf);
+    }
+
+    /* faixa do titulo: VITORIA / DERROTA / VENCEDOR / CAMPEAO, centralizada, com moldura e brilho */
+    {
+        float ts = 0.86f + 0.025f * sinf(tt * 0.15f), bw = tw(ts, tit) * 0.5f + 46.0f, tyy = 33.0f - (1.0f - ent) * 40.0f;
+        float bx1 = 320.0f - bw, bx2 = 320.0f + bw, by1 = tyy - 6.0f, by2 = tyy + 28.0f;
+        hbox(bx1 - 2, by1 - 2, bx2 + 2, by2 + 2, gold, CA(0, 0, 0, 0x20));
+        gradV(bx1, by1, bx2, by2, youLost ? COL(70, 22, 26) : COL(66, 46, 8), youLost ? COL(26, 8, 12) : COL(24, 16, 4));
+        rect(bx1 + 2, by1 + 1, bx2 - 2, by1 + 3, CA(255, 240, 170, 0x30));
+        tri(bx1 - 2, by1 - 2, bx1 + 12, by1 - 2, bx1 - 2, by1 + 12, gold);             /* cantoneiras */
+        tri(bx2 + 2, by1 - 2, bx2 - 12, by1 - 2, bx2 + 2, by1 + 12, gold);
+        tri(bx1 - 2, by2 + 2, bx1 + 12, by2 + 2, bx1 - 2, by2 - 12, gold);
+        tri(bx2 + 2, by2 + 2, bx2 - 12, by2 + 2, bx2 + 2, by2 - 12, gold);
+        text(320.0f - tw(ts, tit) * 0.5f + 1.5f, tyy + 2.5f, ts, CA(0, 0, 0, 0x70), tit);
+        text(320.0f - tw(ts, tit) * 0.5f, tyy, ts, tcol, tit);
     }
 
     for (pl = 0; pl < 2; pl++) {
         float cx = cxs[pl], y2 = ty + S, ww;
         int win = (pl == w);
         const char *nm = pname(pl);
-        if (win) cham(cx - S * 0.5f - 10, ty - 10, cx + S * 0.5f + 10, y2 + 10, 9.0f, CA(255, 215, 60, 0x30 + (int)(0x20 * sinf(tt * 0.12f))));   /* brilho dourado */
+        u64 fr = win ? goldA : CA(120, 128, 150, 0x90);
+        if (win) cham(cx - S * 0.5f - 10, ty - 10, cx + S * 0.5f + 10, y2 + 10, 9.0f, CA(255, 215, 60, 0x28 + pulse));   /* brilho */
         vsPortrait(pl, cx, ty - (win ? jump : 0.0f), S, win ? 1 : 2, overT, !win, 0.0f);
-        vsStrip(cx, y2 + 14.0f, y2 + 38.0f, 190.0f);
-        ww = tw(0.55f, nm); if (ww > 150.0f) ww = 150.0f;
-        textFit(cx - ww * 0.5f, y2 + 18.0f, 0.55f, win ? COL(255, 235, 110) : COL(170, 178, 194), nm, 150.0f);
-        if ((mode == 1 || pl == 0) && shLastEarn > 0) {  /* moedas ganhas (na LOJA) */
-            vsStrip(cx, y2 + 42.0f, y2 + 66.0f, 190.0f);
+        outlineRect(cx - S * 0.5f - 3.0f, ty - 3.0f - (win ? jump : 0.0f), cx + S * 0.5f + 3.0f, y2 + 3.0f - (win ? jump : 0.0f), fr);
+        ww = 168.0f;                                                                  /* placa do nome: vidro escuro com moldura */
+        hbox(cx - ww * 0.5f, y2 + 12.0f, cx + ww * 0.5f, y2 + 34.0f, fr, CA(6, 9, 18, 0xa0));
+        rect(cx - ww * 0.5f + 2, y2 + 13.0f, cx + ww * 0.5f - 2, y2 + 15.0f, CA(255, 255, 255, 0x14));
+        {
+            float nw = tw(0.5f, nm); if (nw > 150.0f) nw = 150.0f;
+            textFit(cx - nw * 0.5f, y2 + 16.0f, 0.5f, win ? COL(255, 235, 110) : COL(170, 178, 194), nm, 150.0f);
+        }
+        if ((mode == 1 || pl == 0) && shLastEarn > 0) {  /* moedas ganhas (na LOJA): capsula dourada */
+            float cw;
             sprintf(buf, "+%d", shLastEarn);
-            ww = tw(0.55f, buf) + 26.0f;
-            text(cx - ww * 0.5f, y2 + 46.0f, 0.55f, COL(255, 215, 70), buf);
-            vsCoin(cx - ww * 0.5f + tw(0.55f, buf) + 14.0f, y2 + 54.0f, 8.0f);
+            cw = tw(0.5f, buf) + 38.0f;
+            hbox(cx - cw * 0.5f, y2 + 38.0f, cx + cw * 0.5f, y2 + 56.0f, CA(226, 172, 44, 0xa0), CA(34, 22, 4, 0x90));
+            text(cx - cw * 0.5f + 8.0f, y2 + 41.0f, 0.5f, COL(255, 215, 70), buf);
+            vsCoin(cx + cw * 0.5f - 12.0f, y2 + 47.0f, 7.0f);
         }
     }
-    if (gv) { float lx = cxs[l]; text(lx - tw(0.3f, "DESCANSE EM PAZ") * 0.5f, ty + S + 70.0f, 0.3f, COL(190, 255, 190), "DESCANSE EM PAZ"); }
+    if (gv) { float lx = cxs[l]; text(lx - tw(0.3f, "DESCANSE EM PAZ") * 0.5f, ty + S + 60.0f, 0.3f, COL(190, 255, 190), "DESCANSE EM PAZ"); }
 
-    /* centro: VS dourado e o trofeu na caixinha escura */
-    cham(284, ty + S * 0.5f + 8, 356, ty + S * 0.5f + 80, 6.0f, COL(28, 30, 40));
-    cham(286, ty + S * 0.5f + 10, 354, ty + S * 0.5f + 78, 5.0f, COL(14, 16, 24));
-    drawTrophy(320.0f, ty + S * 0.5f + 44.0f + 2.0f * sinf(tt * 0.08f), 0.62f, overT);
+    /* centro: emblema VS (medalha) e o trofeu em caixa de vidro (apagado na derrota) */
     {
-        float vsc = 1.9f;
-        text(320.0f - tw(vsc, "VS") * 0.5f + 2, ty + 40.0f - 13.0f * vsc + 4, vsc, CA(120, 60, 0, 0x70), "VS");
-        text(320.0f - tw(vsc, "VS") * 0.5f, ty + 40.0f - 13.0f * vsc, vsc, COL(255, 215, 40), "VS");
+        float vcx = 320.0f, vcy = ty + 34.0f;
+        discN(vcx, vcy, 24.0f, CA(0, 0, 0, 0x50), 24);
+        discN(vcx, vcy, 22.0f, gold, 24);
+        discN(vcx, vcy, 19.5f, COL(14, 16, 26), 24);
+        discN(vcx, vcy, 17.0f, youLost ? COL(60, 24, 28) : COL(52, 38, 8), 24);
+        text(vcx - tw(0.8f, "VS") * 0.5f, vcy - 10.0f, 0.8f, tcol, "VS");
     }
+    hbox(286, ty + S * 0.5f + 8, 354, ty + S * 0.5f + 80, goldA, CA(6, 9, 18, 0xa0));
+    drawTrophy(320.0f, ty + S * 0.5f + 44.0f + 2.0f * sinf(tt * 0.08f), 0.62f, overT);
+    if (youLost) rect(288, ty + S * 0.5f + 10, 352, ty + S * 0.5f + 78, CA(0, 0, 0, 0x78));
 
-    /* resultado, placar e dica (sem sobrepor: cada um na sua linha) */
+    /* painel de resultado: mensagem, placar grande e nota */
+    hbox(110, 268, 530, 352, goldA, CA(6, 9, 18, 0xa4));
+    rect(112, 270, 528, 272, CA(255, 240, 170, 0x20));
     if (tourney) sprintf(buf, "%s VENCEU %s!", pname(w), pname(1 - w));
-    else if (mode == 0) strcpy(buf, youLost ? "O BOT VENCEU... TENTE DE NOVO!" : "VOCE VENCEU O BOT!");
+    else if (mode == 0) strcpy(buf, youLost ? "O RIVAL VENCEU... TENTE DE NOVO!" : "VOCE VENCEU O RIVAL!");
     else sprintf(buf, "PARABENS, %s!", pname(w));
-    textC(318.0f, 0.4f, youLost ? COL(255,190,180) : COL(255,245,190), buf);
+    textC(278.0f, 0.4f, youLost ? COL(255,190,180) : COL(255,245,190), buf);
     if (!tourney) {
-        sprintf(buf, "%s %d X %d %s", pname(0), ws[0], ws[1], pname(1));
-        textC(342.0f, 0.5f, COL(255,255,255), buf);
+        float sc = 0.9f, sw;
+        sprintf(buf, "%d X %d", ws[0], ws[1]);
+        sw = tw(sc, buf);
+        text(320.0f - sw * 0.5f, 298.0f, sc, COL(255, 255, 255), buf);
+        textFit(120.0f, 306.0f, 0.34f, COL(120, 170, 255), pname(0), 320.0f - sw * 0.5f - 130.0f);        /* nomes dos dois lados do placar */
+        { float rw = tw(0.34f, pname(1)); if (rw > 320.0f - sw * 0.5f - 130.0f) rw = 320.0f - sw * 0.5f - 130.0f;
+          textFit(520.0f - rw, 306.0f, 0.34f, COL(255, 120, 120), pname(1), 320.0f - sw * 0.5f - 130.0f); }
     }
-    if (overNote[0]) textC(366.0f, 0.32f, COL(255,150,130), overNote);
-    textC(396.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), hint);
+    if (overNote[0]) textC(334.0f, 0.3f, COL(255,150,130), overNote);
+
+    /* botoes (pilulas): X confirma, START volta ao menu */
+    {
+        int pr = (overT / 25) & 1;
+        float by = 370.0f;
+        if (tourney) {
+            hbox(250, by, 390, by + 22, pr ? COL(255,230,100) : goldA, CA(40, 30, 6, 0xa0));
+            discN(266, by + 11, 6.5f, COL(80,140,225), 12); text(263.0f, by + 7.0f, 0.3f, COL(255,255,255), "X");
+            text(278.0f, by + 7.0f, 0.34f, COL(255,255,255), "CONTINUAR");
+        } else {
+            hbox(166, by, 316, by + 22, pr ? COL(255,230,100) : goldA, CA(40, 30, 6, 0xa0));
+            discN(182, by + 11, 6.5f, COL(80,140,225), 12); text(179.0f, by + 7.0f, 0.3f, COL(255,255,255), "X");
+            text(194.0f, by + 7.0f, 0.34f, COL(255,255,255), "REVANCHE");
+            hbox(330, by, 480, by + 22, CA(120, 130, 150, 0xa0), CA(10, 14, 26, 0xa0));
+            text(342.0f, by + 7.0f, 0.3f, COL(230,235,245), "START");
+            text(382.0f, by + 7.0f, 0.34f, COL(255,255,255), "MENU");
+        }
+    }
     if (tt < 30.0f) rect(0, 0, 640, 448, CA(255, 255, 255, (int)(0x50 * (1.0f - ent))));   /* flash de entrada */
 }
 
@@ -611,7 +660,7 @@ static void runDrawMap(void)
         int t = runMapT[runFloor + 1][runMapSel];
         const char *d = "";
         if (t == NT_MATCH) d = "PARTIDA: GANHE MOEDAS E 1 CARTA";
-        else if (t == NT_ELITE) d = "ELITE: BOT MAIS FORTE, MAIS MOEDAS E 2 CARTAS";
+        else if (t == NT_ELITE) d = "ELITE: RIVAL MAIS FORTE, MAIS MOEDAS E 2 CARTAS";
         else if (t == NT_SHOP) d = "LOJA: COMPRE CARTAS, CURE VIDA OU REMOVA CARTAS";
         else if (t == NT_REST) d = "DESCANSO: +1 VIDA OU ESCOLHA 1 CARTA";
         else if (t == NT_EVT) d = "EVENTO: UMA ESCOLHA COM RISCO";
@@ -697,7 +746,7 @@ static void drawRunOverlay(void)
         if (runWin >= runBest && runWin > 0) runCenter(242.0f, 0.4f, COL(150, 255, 170), "NOVO RECORDE DA SESSAO!");
         runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "X: VOLTAR AO MENU");
     } else {
-        runCenter(110.0f, 0.6f, COL(255, 190, 170), "O BOT VENCEU");
+        runCenter(110.0f, 0.6f, COL(255, 190, 170), "O RIVAL VENCEU");
         sprintf(buf, "VOCE PERDEU UMA VIDA. RESTAM %d", runLives);
         runCenter(170.0f, 0.44f, COL(255, 245, 190), buf);
         runCenter(400.0f, 0.36f, ((overT / 25) & 1) ? COL(255,255,255) : COL(200,205,215), "X: TENTAR DE NOVO   START: DESISTIR");

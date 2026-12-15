@@ -1012,7 +1012,7 @@ static void drawDigit(int d, float u0, float v0, float k, float th)
 
 static void drawNumber(int n, float cx, float cy, float r)
 {
-    float u = r * (r < 8.0f ? 0.78f : 0.60f);          /* bolinhas do painel: marca quase do tamanho da bola, para o numero dar para ler */
+    float u = r * (skinStripe[n] ? (r < 8.0f ? 0.60f : 0.50f) : (r < 8.0f ? 0.88f : 0.66f));   /* numero maior; nas listradas a marca cabe na faixa colorida, para a listra continuar visivel */
     disc(cx, cy, u, COL(250,250,245));
     if (n < 10) drawDigit(n, cx, cy, u, 0.15f);
     else {
@@ -1074,7 +1074,7 @@ static void drawBallVec(int i, float x, float y, float r)
     discN(x, y, r2, shade(c, 1.0f, 0), 12);          /* cor base */
 
     if (skinStripe[i]) {                              /* listra colorida */
-        static const float DY[5] = {-0.55f, -0.28f, 0.0f, 0.28f, 0.55f};
+        static const float DY[5] = {-0.50f, -0.25f, 0.0f, 0.25f, 0.50f};
         int k;
         for (k = 0; k < 4; k++) {
             float y1 = DY[k] * r2,   y2 = DY[k+1] * r2;

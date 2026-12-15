@@ -1057,8 +1057,8 @@ static void drawPowerBar(void)
         text(bx + bw + 9, hy - 6, 0.26f, COL(0, 255, 220), "IDEAL");
     }
     pbZone(lv, &r, &gg, &b);
-    hbox(2, 44, 40, 62, CA(226, 172, 44, 0x90), CA(8, 12, 22, 0x78));
-    text(21.0f - tw(0.3f, "FORCA") * 0.5f, 49, 0.3f, COL(255, 235, 150), "FORCA");
+    hbox(2, 58, 40, 76, CA(226, 172, 44, 0x90), CA(8, 12, 22, 0x78));
+    text(21.0f - tw(0.3f, "FORCA") * 0.5f, 63, 0.3f, COL(255, 235, 150), "FORCA");
     sprintf(buf, "%d%%", (int)(lv * 100 + 0.5f));
     hbox(4, by1 + 8, 38, by1 + 24, CA(r, gg, b, 0xa0), CA(8, 12, 22, 0x78));
     text(21.0f - tw(0.34f, buf) * 0.5f, by1 + 12, 0.34f, COL(r, gg, b), buf);
@@ -1114,9 +1114,18 @@ static void drawChar(int id, float cx, float cy, float s, int mood, int t, int f
 /* HUD do topo (layout novo): faixa baixa de vidro com 3 blocos: [retrato | nome, grupo e bolas] [placar] [nome, grupo e bolas | retrato]
    quem joga tem borda dourada, brilho e filete na cor do jogador; o outro fica apagado */
 static void hudText(float x, float y, float sc, u64 c, const char *t, float maxw);
+/* painel inclinado de vidro escuro com filete dourado (moldura dupla); xl0/xr0 = bordas em cima, xl1/xr1 = embaixo */
+static void hudSlab(float xl0, float xl1, float xr0, float xr1, float y1, float y2, u64 fill, u64 border)
+{
+    quad(xl0, y1, xr0, y1, xr1, y2, xl1, y2, fill);
+    line(xl0, y1, xr0, y1, border); line(xl1, y2, xr1, y2, border);
+    line(xl0, y1, xl1, y2, border); line(xr0, y1, xr1, y2, border);
+    line(xl0 + 1, y1 + 1, xr0 - 1, y1 + 1, CA(255, 240, 170, 0x28));
+}
+
 static void drawPlayerPanel(int pl)
 {
-    float x1 = pl == 0 ? 70.0f : 354.0f, x2 = x1 + 216.0f, y1 = 4.0f, y2 = 48.0f;
+    float x1 = pl == 0 ? 6.0f : 388.0f, x2 = x1 + 246.0f, y1 = 5.0f, y2 = 53.0f;
     float ax1 = pl == 0 ? x1 + 4.0f : x2 - 44.0f, ax2 = ax1 + 40.0f, ay1 = y1 + 2.0f, ay2 = y2 - 2.0f, acx = (ax1 + ax2) * 0.5f;
     float c0 = pl == 0 ? ax2 + 8.0f : x1 + 8.0f, c1 = pl == 0 ? x2 - 8.0f : ax1 - 8.0f;
     int act = (pl == cur), k, slots = gmode == GM_BR ? 4 : (gmode == GM_PARIMPAR ? 7 : 8);
@@ -1125,10 +1134,10 @@ static void drawPlayerPanel(int pl)
                      gmode == GM_PARIMPAR ? (grp[pl] == 0 ? "PARES" : "IMPARES") :
                      (grp[pl] < 0 ? (gmode == GM_RACE ? raceTxt(pl) : "MESA ABERTA") : (grp[pl] == 0 ? "LISAS" : "LISTRADAS"));
     u64 side = pl == 0 ? COL(80,140,225) : COL(225,90,92);
-    float sp = (c1 - c0 - 14.0f) / (float)(slots - 1), bx0 = c0 + 7.0f, tx = c0;
-    if (sp > 20.0f) sp = 20.0f;
+    float sp = (c1 - c0 - 18.0f) / (float)(slots - 1), bx0 = c0 + 9.0f, tx = c0;
+    if (sp > 26.0f) sp = 26.0f;
 
-    hbox(x1, y1, x2, y2, act ? CA(255, 205, 70, 0x78) : CA(70, 78, 96, 0x38), act ? CA(38, 32, 12, 0x74) : CA(8, 12, 22, 0x4c));
+    hudSlab(x1, pl == 0 ? x1 : x1 - 16.0f, x2, pl == 0 ? x2 + 16.0f : x2, y1, y2, act ? CA(30, 24, 8, 0xd0) : CA(6, 9, 18, 0xc4), act ? CA(255, 205, 70, 0xe0) : CA(170, 134, 56, 0x90));
     if (pl == 0) shopFrameDraw(shEq[SC_MOLDURA], x1, y1, x2, y2);          /* LOJA: moldura */
     if (act) rect(x1 + 4, y1 + 1, x2 - 4, y1 + 3, CA(255, 225, 120, 0x50));        /* brilho de quem joga */
 
@@ -1150,13 +1159,13 @@ static void drawPlayerPanel(int pl)
     if (curse[pl]) frameR(ax1 - 3.0f, ay1 - 3.0f, ax2 + 3.0f, ay2 + 3.0f, 2.0f, ((menuT / 10) & 1) ? CA(215, 150, 255, 0x90) : CA(150, 70, 230, 0x90));   /* MALDICAO */
 
     /* nome e grupo */
-    hudText(c0, y1 + 5, 0.4f, act ? COL(255,235,110) : COL(170,178,194), nm, c1 - c0 - 40.0f);
+    hudText(c0, y1 + 4, 0.44f, act ? COL(255,235,110) : COL(170,178,194), nm, c1 - c0 - 40.0f);
     if (gmode == GM_BR) {
         const u8 *bc = BC0[BRC[colSel[pl]]];
         discN(c1 - 4.0f, y1 + 10.0f, 4.0f, shade(bc, 0.55f, 0), 10);
         discN(c1 - 4.0f, y1 + 10.0f, 3.2f, shade(bc, 1.0f, 0), 10);
     }
-    text(tx, y1 + 18, 0.28f, act ? COL(235,238,245) : COL(120,128,144), gn);
+    text(tx, y1 + 16, 0.28f, act ? COL(235,238,245) : COL(120,128,144), gn);
     if (pl == 0 && shEq[SC_TITULO] > 0) {                /* LOJA: titulo do jogador */
         const char *tt = SH_IT[SC_TITULO][shEq[SC_TITULO]].name;
         float room = c1 - c0 - tw(0.28f, gn) - 8.0f, w = tw(0.24f, tt);
@@ -1174,7 +1183,18 @@ static void drawPlayerPanel(int pl)
         text(c1 - tw(0.4f, tb), y1 + 5, 0.4f, tcol, tb);
         rect(x1 + 4, y2 - 4, x2 - 4, y2 - 1, CA(40, 44, 56, 0x90));
         rect(x1 + 4, y2 - 4, x1 + 4 + (x2 - x1 - 8) * fr, y2 - 1, sec <= 5 ? COL(255,90,80) : (fr < 0.5f ? COL(255,200,60) : COL(110,230,130)));
-    } else if (act) rect(x1 + 4, y2 - 3, x2 - 4, y2 - 1, side);                 /* filete na cor do jogador */
+    } else {                                                                      /* barra verde: progresso do grupo (bolas ja encacapadas) */
+        int tot = 0, left = 0, kk;
+        if (grp[pl] >= 0 && gmode != GM_BR)
+            for (kk = 0; kk < 7; kk++) {
+                int id2 = gmode == GM_PARIMPAR ? (grp[pl] == 0 ? 2 + 2 * kk : 3 + 2 * kk) : (grp[pl] == 0 ? kk + 1 : kk + 9);
+                if ((gmode == GM_MINI || gmode == GM_DUEL) && (id2 < 8 ? id2 : id2 - 8) > (gmode == GM_DUEL ? 2 : 3)) continue;
+                tot++; if (b[id2].in) left++;
+            }
+        rect(x1 + 6, y2 - 4, x2 - 2, y2 - 2, CA(30, 36, 48, 0x90));
+        if (tot > 0) rect(x1 + 6, y2 - 4, x1 + 6 + (x2 - x1 - 8) * (float)(tot - left) / (float)tot, y2 - 2, act ? COL(70, 215, 92) : COL(50, 150, 70));
+        else if (act) rect(x1 + 6, y2 - 4, x2 - 2, y2 - 2, side);
+    }
 
     if (vampOn(pl)) {                                    /* VAMPIRO: barra de sangue (3 gomos) logo abaixo do bloco */
         int full = blood[pl] >= BLOOD_MAX, q;
@@ -1191,26 +1211,26 @@ static void drawPlayerPanel(int pl)
     /* bolas: casinhas pequenas numa fileira */
     if (grp[pl] < 0) {                                   /* mesa aberta: casinhas vazias */
         for (k = 0; k < slots - 1; k++) {
-            float bx = bx0 + k * sp, by = y1 + 34.0f;
-            discN(bx, by, 6.6f, CA(14, 18, 28, 0x60), 12);
-            ring(bx, by, 6.6f, CA(58, 66, 86, 0x60));
+            float bx = bx0 + k * sp, by = y1 + 33.0f;
+            discN(bx, by, 8.8f, CA(14, 18, 28, 0x60), 14);
+            ring(bx, by, 8.8f, CA(58, 66, 86, 0x60));
         }
         return;
     }
     for (k = 0; k < slots - (gmode == GM_BR || gmode == GM_PARIMPAR ? 0 : 1); k++) {
         int id = gmode == GM_PARIMPAR ? (grp[pl] == 0 ? 2 + 2 * k : 3 + 2 * k) : (grp[pl] == 0 ? k + 1 : k + 9);
-        float bx = bx0 + k * sp, by = y1 + 34.0f;
+        float bx = bx0 + k * sp, by = y1 + 33.0f;
         if ((gmode == GM_MINI || gmode == GM_DUEL) && (id < 8 ? id : id - 8) > (gmode == GM_DUEL ? 2 : 3)) continue;
-        discN(bx, by, 6.8f, COL(10,13,22), 12);
-        ring(bx, by, 6.8f, COL(44,52,70));
-        if (b[id].in) drawBallAt(id, bx, by, 5.9f);
+        discN(bx, by, 9.0f, COL(10,13,22), 14);
+        ring(bx, by, 9.0f, COL(60,68,90));
+        if (b[id].in) drawBallAt(id, bx, by, 8.2f);
         else discN(bx, by, 1.8f, CA(90, 100, 124, 0x50), 8);
     }
     if (gmode != GM_BR && gmode != GM_PARIMPAR && countGroup(grp[pl]) == 0) {   /* so falta a bola 8 */
-        float bx = bx0 + 7 * sp, by = y1 + 34.0f;
-        discN(bx, by, 6.8f, COL(10,13,22), 12);
-        ring(bx, by, 6.8f, act ? COL(255,215,60) : COL(44,52,70));
-        drawBallAt(8, bx, by, 5.9f);
+        float bx = bx0 + 7 * sp, by = y1 + 33.0f;
+        discN(bx, by, 9.0f, COL(10,13,22), 14);
+        ring(bx, by, 9.0f, act ? COL(255,215,60) : COL(60,68,90));
+        drawBallAt(8, bx, by, 8.2f);
     }
 }
 
@@ -1233,35 +1253,40 @@ static void drawScoreBoard(void)
     int *w = mode == 0 ? winsBot : winsVs;
     char buf[16];
     float s;
-    hbox(290, 4, 350, 48, tourney ? CA(255, 215, 60, 0x90) : CA(226, 172, 44, 0x90), CA(8, 12, 22, 0x78));
-    frameR(293, 7, 347, 45, 1.0f, CA(226, 172, 44, 0x38));
-    rect(300, 5, 340, 7, tourney ? CA(255, 215, 60, 0x50) : CA(255, 235, 150, 0x30));
+    /* placar central: moldura dourada trapezoidal (mais larga em cima), vidro escuro e brilho no topo */
+    quad(247, 0, 393, 0, 373, 57, 267, 57, tourney ? CA(255, 215, 60, 0xe0) : CA(150, 104, 14, 0xe0));
+    quad(250, 0, 390, 0, 371, 54, 269, 54, tourney ? CA(255, 225, 100, 0xe0) : CA(232, 180, 52, 0xe0));
+    quad(253, 0, 387, 0, 369, 51, 271, 51, CA(8, 10, 18, 0xea));
+    rect(262, 1, 378, 3, CA(255, 240, 170, 0x38));
     if (tourney) {                                       /* torneio: mostra a fase em vez do placar */
         int left = tRounds - tRound;
         const char *rn = left >= 4 ? "OITAVAS" : (left == 3 ? "QUARTAS" : (left == 2 ? "SEMI" : "FINAL"));
-        text(320 - tw(0.26f, "TORNEIO") * 0.5f, 11, 0.26f, COL(255,215,70), "TORNEIO");
-        text(320 - tw(0.34f, rn) * 0.5f, 27, 0.34f, COL(255,235,110), rn);
+        text(320 - tw(0.28f, "TORNEIO") * 0.5f, 12, 0.28f, COL(255,215,70), "TORNEIO");
+        text(320 - tw(0.44f, rn) * 0.5f, 27, 0.44f, COL(255,235,110), rn);
         return;
     }
     if (training) {                                      /* treino: mostra quantas bolas faltam na mesa */
         int i, n = 0;
         for (i = 1; i < 16; i++) if (b[i].in) n++;
         sprintf(buf, "%d", n);
-        text(320 - tw(0.26f, "TREINO") * 0.5f, 11, 0.26f, COL(255,215,70), "TREINO");
-        text(320 - tw(0.46f, buf) * 0.5f, 22, 0.46f, COL(255,235,110), buf);
-        text(320 - tw(0.22f, "BOLAS") * 0.5f, 38, 0.22f, COL(175,185,195), "BOLAS");
+        text(320 - tw(0.28f, "TREINO") * 0.5f, 9, 0.28f, COL(255,215,70), "TREINO");
+        text(320 - tw(0.56f, buf) * 0.5f, 20, 0.56f, COL(255,235,110), buf);
+        text(320 - tw(0.24f, "BOLAS") * 0.5f, 41, 0.24f, COL(175,185,195), "BOLAS");
         return;
     }
-    s = (w[0] > 9 || w[1] > 9) ? 0.36f : 0.46f;
+    s = (w[0] > 9 || w[1] > 9) ? 0.46f : 0.64f;
     sprintf(buf, "%d", w[0] > 99 ? 99 : w[0]);
-    text(320 - 8 - tw(s, buf), 10, s, COL(120,175,255), buf);
-    text(320 - tw(s, ":") * 0.5f, 9, s, COL(150,158,175), ":");
+    text(320 - 13 - tw(s, buf), 7, s, COL(255,255,255), buf);
+    text(320 - tw(0.36f, "X") * 0.5f, 12, 0.36f, COL(226,172,44), "X");
     sprintf(buf, "%d", w[1] > 99 ? 99 : w[1]);
-    text(320 + 8, 10, s, COL(255,125,120), buf);
-    rect(298, 28, 342, 29, CA(226, 172, 44, 0x40));                 /* divisoria */
-    coinStack(303.0f, 37.0f);
+    text(320 + 13, 7, s, COL(255,255,255), buf);
+    rect(282, 34, 358, 35, CA(226, 172, 44, 0x48));                 /* divisoria */
     sprintf(buf, "+%d", prizeWin());
-    text(314, 33, 0.28f, COL(255,215,70), buf);                    /* premio de quem vencer */
+    {
+        float tot = 20.0f + tw(0.34f, buf), x0 = 320.0f - tot * 0.5f;
+        coinStack(x0 + 7.0f, 44.0f);
+        text(x0 + 20.0f, 39, 0.34f, COL(255,215,70), buf);          /* premio de quem vencer */
+    }
 }
 
 /* texto que encolhe para caber em maxw pixels */
@@ -1270,30 +1295,6 @@ static void hudText(float x, float y, float sc, u64 c, const char *t, float maxw
     float w = tw(sc, t);
     if (w > maxw && w > 0.0f) sc *= maxw / w;
     text(x, y, sc, c, t);
-}
-
-/* barra de forca horizontal estilo taco: degrade verde > amarelo > laranja > vermelho, brilho no topo e taco no fim */
-static void drawPowerH(void)
-{
-    const float x0 = 458.0f, x1 = 562.0f, y0 = 424.0f, y1 = 434.0f;
-    float lv = barLevel < 0.0f ? 0.0f : (barLevel > 1.0f ? 1.0f : barLevel), fx = x0 + (x1 - x0) * lv;
-    int k, n = 26, r, gg, bl;
-    hbox(454, 420, 594, 438, CA(226, 172, 44, 0xa0), CA(8, 12, 22, 0x80));
-    rect(x0, y0, x1, y1, COL(24, 20, 30));
-    for (k = 0; k < n; k++) {
-        float sa = x0 + (x1 - x0) * k / n, sb = x0 + (x1 - x0) * (k + 1) / n - 1.0f;
-        if (sa >= fx) break;
-        if (sb > fx) sb = fx;
-        pbZone(((float)k + 0.5f) / n, &r, &gg, &bl);
-        rect(sa, y0, sb, y1, COL(r, gg, bl));
-        rect(sa, y0, sb, y0 + 2.5f, CA(255, 255, 255, 0x3a));
-        rect(sa, y1 - 2.0f, sb, y1, CA(0, 0, 0, 0x30));
-    }
-    outlineRect(x0, y0, x1, y1, COL(96, 84, 60));
-    if (lv > 0.0f) rect(fx - 1.0f, y0 - 2.0f, fx + 1.0f, y1 + 2.0f, COL(255, 255, 255));
-    beam(564.0f, 433.0f, 592.0f, 423.0f, 2.8f, COL(222, 170, 100));            /* taco */
-    beam(564.0f, 433.0f, 570.0f, 430.9f, 2.8f, COL(130, 195, 255));
-    beam(584.0f, 426.1f, 592.0f, 423.0f, 2.8f, COL(70, 46, 26));
 }
 
 static void drawHUD(void)
@@ -1369,9 +1370,9 @@ static void drawHUD(void)
         if (!takeBlind && !takeLow) x += tipKey(x, 421, "SETAS", "ESCOLHER BOLA", COL(255,230,60), COL(235,235,240)) + 14;
         tipKey(x, 421, "X", takeBlind ? "TIRAR A MENOR (SIRENE)" : (takeLow ? "TIRAR A MENOR BOLA" : "TIRAR DA MESA"), COL(255,230,60), COL(235,235,240));
     } else if (state == S_TAKE) {
-        text(x, 425, 0.4f, COL(170,176,190), "BOT ESCOLHENDO UMA BOLA...");
+        text(x, 425, 0.4f, COL(170,176,190), "RIVAL ESCOLHENDO UMA BOLA...");
     } else if (state == S_AIM || state == S_PLACE) {
-        text(x, 425, 0.4f, COL(170,176,190), "VEZ DO BOT...");
+        text(x, 425, 0.4f, COL(170,176,190), "VEZ DO RIVAL...");
     } else if (state == S_ROLL || state == S_STRIKE) {
         text(x, 425, 0.4f, COL(170,176,190), "AGUARDE AS BOLAS PARAREM...");
     }
@@ -1459,8 +1460,7 @@ static void drawHUD(void)
         outlineRect(454, 400, 594, 415, ac);
         hudText(458.0f, 403.0f, 0.28f, ac, ab, 132.0f);
     }
-    if (barLevel > 0.02f && (state == S_AIM || state == S_STRIKE || state == S_ROLL)) drawPowerH();   /* forca: barra com taco */
-    else if (state == S_AIM || state == S_CUES) {                                      /* taco equipado */
+    if (state == S_AIM || state == S_CUES) {                                      /* taco equipado */
         const CueDef *cd = &CUES[curCue()];
         rect(454, 420, 594, 438, CA(14, 20, 34, 0x70));
         outlineRect(454, 420, 594, 438, COL(80,88,100));
