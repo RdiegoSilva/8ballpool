@@ -7450,14 +7450,14 @@ static void drawPlayerPanel(int pl)
         if ((gmode == GM_MINI || gmode == GM_DUEL) && (id < 8 ? id : id - 8) > (gmode == GM_DUEL ? 2 : 3)) continue;
         discN(bx, by, 9.0f, COL(10,13,22), 14);
         ring(bx, by, 9.0f, COL(60,68,90));
-        if (b[id].in) drawBallAt(id, bx, by, 8.2f);
+        if (b[id].in) drawBallVec(id, bx, by, 8.2f);          /* HUD: bola fixa e leve (sem girar com a da mesa) */
         else discN(bx, by, 1.8f, CA(90, 100, 124, 0x50), 8);
     }
     if (gmode != GM_BR && gmode != GM_PARIMPAR && countGroup(grp[pl]) == 0) {   /* so falta a bola 8 */
         float bx = bx0 + 7 * sp, by = y1 + 33.0f;
         discN(bx, by, 9.0f, COL(10,13,22), 14);
         ring(bx, by, 9.0f, act ? COL(255,215,60) : COL(60,68,90));
-        drawBallAt(8, bx, by, 8.2f);
+        drawBallVec(8, bx, by, 8.2f);
     }
 }
 
