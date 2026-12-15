@@ -7403,12 +7403,93 @@ static void hudArrow(float x, float y, int dir, int lit)
     tri(x, y - 4.0f, x, y + 4.0f, x + dir * 4.5f, y, c);
 }
 
-/* bolinha do HUD: leve e fixa (nao gira com a da mesa). 2 discos, listra em retangulo, numero com a fonte do jogo */
+/* IMAGENS DAS BOLAS DO HUD: cada bola (1 a 15) e desenhada uma vez em memoria (24x24, 16 amostras por pixel: borda lisa, numero nitido,
+   brilho e sombra) e depois vira UM sprite por bola no HUD (antes eram ~10 primitivos). Refeita sozinha quando as cores/tema das bolas mudam. */
+#define HB_T 24
+#define HB_AW 128
+static u32 hudAtlas[HB_AW * HB_AW] __attribute__((aligned(64)));
+static GSTEXTURE hudTex;
+static int useHud, hudKeyOk;
+static unsigned hudKey;
+
+static void hudBallRender(int id, int ox, int oy)
+{
+    const u8 *bc = BC[skinCol[id]];
+    int stripe = skinStripe[id], num = skinNum[id], px, py, sx, sy;
+    float R = num ? (id >= 10 ? 0.82f : (stripe ? 0.62f : 0.66f)) : 0.0f;
+    for (py = 0; py < HB_T; py++)
+        for (px = 0; px < HB_T; px++) {
+            float ar = 0.0f, ag = 0.0f, ab = 0.0f;
+            int n = 0;
+            for (sy = 0; sy < 4; sy++)
+                for (sx = 0; sx < 4; sx++) {
+                    float u = ((px + (sx + 0.5f) * 0.25f) / HB_T) * 2.0f - 1.0f, v = ((py + (sy + 0.5f) * 0.25f) / HB_T) * 2.0f - 1.0f;
+                    float nu = u / 0.94f, nv = v / 0.94f, d2 = nu * nu + nv * nv, nz, dif, wr, sh, cr, cg, cb, gl, rim;
+                    if (d2 >= 1.0f) continue;
+                    nz = sqrtf(1.0f - d2);
+                    cr = bc[0]; cg = bc[1]; cb = bc[2];
+                    if (stripe && fabsf(nv) > 0.52f) { cr = 246.0f; cg = 246.0f; cb = 240.0f; }
+                    else if (stripe && fabsf(nv) > 0.47f) { cr *= 0.70f; cg *= 0.70f; cb *= 0.70f; }
+                    if (num && d2 < R * R) {
+                        float ik = digitInk(id, nu / (R * 0.97f), nv / (R * 0.97f));
+                        cr = cg = cb = 250.0f - 236.0f * ik;
+                    }
+                    dif = nu * -0.42f + nv * -0.50f + nz * 0.76f;
+                    wr = 0.5f + 0.5f * dif;
+                    sh = 0.58f + 0.62f * wr * wr;
+                    rim = (d2 - 0.78f) / 0.22f; if (rim < 0.0f) rim = 0.0f;
+                    sh *= 1.0f - 0.42f * rim;
+                    cr *= sh; cg *= sh; cb *= sh;
+                    gl = 1.0f - sqrtf((nu + 0.40f) * (nu + 0.40f) + (nv + 0.44f) * (nv + 0.44f)) / 0.26f;
+                    if (gl > 0.0f) { gl = gl * gl * 0.85f; cr += (255.0f - cr) * gl; cg += (255.0f - cg) * gl; cb += (255.0f - cb) * gl; }
+                    ar += cr > 255.0f ? 255.0f : cr; ag += cg > 255.0f ? 255.0f : cg; ab += cb > 255.0f ? 255.0f : cb;
+                    n++;
+                }
+            if (n > 0) hudAtlas[(oy + py) * HB_AW + ox + px] = (u32)(ar / n) | ((u32)(ag / n) << 8) | ((u32)(ab / n) << 16) | ((u32)(n * 8) << 24);   /* alfa: 16 amostras = 128 (opaco) */
+            else hudAtlas[(oy + py) * HB_AW + ox + px] = (u32)(bc[0] / 3) | ((u32)(bc[1] / 3) << 8) | ((u32)(bc[2] / 3) << 16);   /* fora da bola: transparente, cor escura (sem franja clara) */
+        }
+}
+
+static void initHudTex(void)
+{
+    memset(&hudTex, 0, sizeof(hudTex));
+    hudTex.Width = HB_AW; hudTex.Height = HB_AW;
+    hudTex.PSM = GS_PSM_CT32;
+    hudTex.Mem = (void *)hudAtlas;
+    hudTex.Filter = GS_FILTER_LINEAR;
+    hudTex.Vram = gsKit_vram_alloc(g, gsKit_texture_size(HB_AW, HB_AW, GS_PSM_CT32), GSKIT_ALLOC_USERBUFFER);
+    if (hudTex.Vram == GSKIT_ALLOC_ERROR) return;   /* sem VRAM: o HUD usa as bolinhas vetoriais */
+    hudKeyOk = 0;
+    useHud = 1;
+}
+
+static void hudTexSync(void)                          /* refaz as imagens so quando as cores/numeros das bolas mudaram */
+{
+    unsigned key = 2166136261u;
+    int i;
+    if (!useHud) return;
+    for (i = 1; i < 16; i++) {
+        const u8 *c = BC[skinCol[i]];
+        key = (key ^ (unsigned)(skinCol[i] | (skinStripe[i] << 8) | (skinNum[i] << 9))) * 16777619u;
+        key = (key ^ (unsigned)(c[0] | (c[1] << 8) | (c[2] << 16))) * 16777619u;
+    }
+    if (hudKeyOk && key == hudKey) return;
+    for (i = 1; i < 16; i++) hudBallRender(i, (i % 4) * HB_T, (i / 4) * HB_T);
+    gsKit_texture_upload(g, &hudTex);
+    hudKey = key; hudKeyOk = 1;
+}
+
+/* bolinha do HUD: um sprite com a imagem pronta; sem VRAM cai no desenho vetorial (2 discos, listra em retangulo, numero com a fonte do jogo) */
 static void hudBall(int id, float x, float y, float r)
 {
     static const u8 WHT[3] = { 244, 244, 240 };
     int stripe = skinStripe[id], sv = aaLvl;
     const u8 *c = BC[skinCol[id]];
+    if (useHud && id > 0 && id < 16) {
+        float h = r / 0.94f, u0 = (float)((id % 4) * HB_T) + 0.5f, v0 = (float)((id / 4) * HB_T) + 0.5f;
+        gsKit_prim_sprite_texture(g, &hudTex, x - h + OX, y - h + OY, u0, v0, x + h + OX, y + h + OY, u0 + HB_T - 1.0f, v0 + HB_T - 1.0f, 2, GS_SETREG_RGBAQ(128, 128, 128, 0x80, 0x00));
+        return;
+    }
     aaLvl = 0;                                              /* sem contorno AA: o HUD e pequeno e vive na tela o tempo todo */
     if (stripe) {
         discN(x, y, r, shade(WHT, 0.70f, 0), 12);
@@ -7420,9 +7501,9 @@ static void hudBall(int id, float x, float y, float r)
     }
     if (skinNum[id]) {
         char nb[4];
-        float s = (id >= 10 ? 0.18f : 0.26f) * r / 7.4f;
+        float s = (id >= 10 ? 0.21f : 0.28f) * r / 6.0f;
         sprintf(nb, "%d", id);
-        discN(x, y, r * 0.60f, COL(248, 248, 244), 8);
+        discN(x, y, r * (id >= 10 ? 0.90f : 0.64f), COL(248, 248, 244), 10);
         text(x - tw(s, nb) * 0.5f + 0.3f, y - 12.25f * legH(s), s, COL(20, 20, 26), nb);
     }
     discN(x - r * 0.38f, y - r * 0.40f, r * 0.18f, CA(255, 255, 255, 0x70), 6);   /* brilho */
@@ -7440,7 +7521,7 @@ static void drawPlayerPanel(int pl)
                      gmode == GM_PARIMPAR ? (grp[pl] == 0 ? "PARES" : "IMPARES") :
                      (grp[pl] < 0 ? (gmode == GM_RACE ? raceTxt(pl) : "MESA ABERTA") : (grp[pl] == 0 ? "LISAS" : "LISTRADAS"));
     u64 side = pl == 0 ? COL(80,140,225) : COL(225,90,92);
-    float rb = 5.4f, by = y1 + 25.0f, bx0 = c0 + 58.0f + rb, sp = (c1 - bx0 - rb) / (float)(slots - 1);
+    float rb = 6.4f, by = y1 + 25.0f, bx0 = c0 + 58.0f + rb, sp = (c1 - bx0 - rb) / (float)(slots - 1);
     int sv = aaLvl;
     if (sp > 15.0f) sp = 15.0f;
 
@@ -7590,6 +7671,7 @@ static void drawHUD(void)
 {
     float x;
     int pl;
+    hudTexSync();
     for (pl = 0; pl < (training ? 1 : 2); pl++) drawPlayerPanel(pl);
     drawScoreBoard();
 
@@ -13577,6 +13659,7 @@ int main(int argc, char *argv[])
     initBallTex();
 #endif
     initFontTex();                                 /* fonte nitida com contorno (se falhar, usa a fonte padrao) */
+    initHudTex();                                  /* imagens das bolas do HUD */
 #if GFX_MIP && USE_TEXTURE_BALLS
     initBallTex2();                                /* atlas fino das bolas (opcional: so se sobrar VRAM) */
 #endif
