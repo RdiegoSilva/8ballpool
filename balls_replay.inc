@@ -397,38 +397,54 @@ static void drawBallAt(int i, float x, float y, float r)
     camOn = was;
 }
 
-/* bola caindo na cacapa: desliza ate o centro, encolhe e escurece */
+/* bola caindo na cacapa (FALLN quadros), em 3 tempos:
+   1) entra na boca com a velocidade que tinha e vai ate o fundo da cacapa (quanto mais rapida, mais fundo);
+   2) bate no fundo e volta para o centro do buraco;
+   3) passa da borda e afunda: cai acelerando (gravidade), encolhe, desce na tela e escurece ate sumir. */
+static float fallSmooth(float s) { if (s <= 0.0f) return 0.0f; if (s >= 1.0f) return 1.0f; return s * s * (3.0f - 2.0f * s); }
 static void drawFall(int i)
 {
-    float t = (float)fallT[i] / FALLN;            /* 1 -> 0 */
-    float e = 1.0f - t * t;
+    float t = (float)fallT[i] / FALLN, u = 1.0f - t;                 /* u: 0 -> 1 */
     float gx = fallP[i] >= 6 ? TCX : PX[fallP[i]], gy = fallP[i] >= 6 ? TCY : PY[fallP[i]];   /* 6 = cova do coveiro */
-    float x = fallX[i] + (gx - fallX[i]) * e;
-    float y = fallY[i] + (gy - fallY[i]) * e;
-    float r = BALL_R * (0.42f + 0.58f * t);
-    int was = camOn;
+    float vx = fallVX[i], vy = fallVY[i], sp = sqrtf(vx * vx + vy * vy), nx, ny, hit, tx, ty, x, y, d, r, k;
+    int was = camOn, al;
+    if (sp > 1.0f) { nx = vx / sp; ny = vy / sp; }
+    else { nx = gx - fallX[i]; ny = gy - fallY[i]; k = sqrtf(nx * nx + ny * ny); if (k > 0.001f) { nx /= k; ny /= k; } else { nx = 0.0f; ny = 0.0f; } }
+    hit = sp / (MAXV * 0.5f); if (hit > 1.0f) hit = 1.0f;
+    tx = gx + nx * hit * BALL_R * 0.60f; ty = gy + ny * hit * BALL_R * 0.60f;      /* ponto onde bate no fundo da cacapa */
+    if (u < 0.40f) {                                                  /* 1) vai ate o fundo (comeca rapido, desacelera) */
+        k = u / 0.40f; k = 1.0f - (1.0f - k) * (1.0f - k);
+        x = fallX[i] + (tx - fallX[i]) * k; y = fallY[i] + (ty - fallY[i]) * k;
+    } else {                                                          /* 2) volta ao centro do buraco */
+        k = fallSmooth((u - 0.40f) / 0.60f);
+        x = tx + (gx - tx) * k; y = ty + (gy - ty) * k;
+    }
+    d = u * u;                                                        /* profundidade: 0 (na borda) -> 1 (no fundo) */
+    r = BALL_R * (1.0f - 0.52f * d);
+    y += BALL_R * 0.50f * d;                                          /* ao descer, a bola aparece mais para baixo na tela */
     if (was && camFP) {                                                 /* 1a pessoa: a bola afunda na cacapa */
-        float sx, sy, dep, k = fpProj(x, y, r * t, &sx, &sy, &dep);
+        float sx, sy, dep, kk = fpProj(x, y, BALL_R * (1.0f - 1.35f * d), &sx, &sy, &dep);
         if (dep < FP_NEAR) return;
-        r *= k;
+        r *= kk;
         if (sx + r < -FP_SM || sx - r > 640.0f + FP_SM || sy + r < -FP_SM || sy - r > 448.0f + FP_SM) return;
         x = sx; y = sy; camOn = 0;
     } else
     if (was) { float sx, sy, sc; pj(x, y, &sx, &sy, &sc); x = sx; y = sy; r *= sc; camOn = 0; }   /* camera 3D: esfera redonda na posicao projetada */
     if (useTex) drawBallMesh(i, x, y, r); else drawBallVec(i, x, y, r);
-    discN(x, y, r * 1.02f, GS_SETREG_RGBAQ(0, 0, 0, (int)(0x78 * (1.0f - t)), 0x00), 10);
+    al = (int)(0x80 * d * 1.25f); if (al > 0x80) al = 0x80;          /* escurece (sombra do buraco) ate sumir */
+    if (al > 0) discN(x, y, r * 1.03f, GS_SETREG_RGBAQ(0, 0, 0, al, 0x00), 10);
     camOn = was;
 }
 
 /* ---------- REPLAY da ultima bola encacapada antes da vitoria ----------
    Cada quadro da tacada e gravado (anel dos ultimos REPN quadros). Se a tacada termina a partida, o jogo
    mostra de novo os instantes ate a ultima bola cair (camera lenta perto da cacapa). X ou START pula. */
-#define REPN 600                                      /* quadros guardados (10 s) */
+#define REPN 1200                                     /* quadros guardados (20 s): a gravacao PARA quando enche, assim o INICIO da tacada nunca se perde */
 #define REP_WHOLE 1                                   /* 1 = o replay mostra a tacada INTEIRA (do toque do taco ate as bolas pararem); 0 = so o trecho em volta da ultima bola que caiu */
 #define REP_PRE 150                                   /* (REP_WHOLE 0) quadros mostrados antes da bola cair (2,5 s) */
 #define REP_POST 70                                   /* (REP_WHOLE 0) quadros mostrados depois */
 #define REP_SLOW 0.45f                                /* velocidade perto da cacapa (1.0 = normal) */
-typedef struct { float x[16], y[16], z[16], fX[16], fY[16], M[16][9]; unsigned char in[16], fT[16], fP[16]; } RepFrame;
+typedef struct { float x[16], y[16], z[16], fX[16], fY[16], M[16][9]; float fVX[16], fVY[16]; unsigned char in[16], fT[16], fP[16]; } RepFrame;
 static RepFrame repBuf[REPN];
 #if REP_WHOLE
 #define REPK REPN
@@ -439,9 +455,10 @@ static RepFrame repKeep[REPK];                        /* tacada guardada (a ulti
 static int repKeepN, repKeepPot;                      /* repKeepN: quadros guardados (0 = nada para rever); repKeepPot: quadro do recorte em que a bola caiu */
 static int repFrame, repPotF = -1, repPotBall, repA, repB, repT, repHold, repSfx, repRet, repSaveMsgT;
 static float repPos;
+static int repPots[16], repPotN, repKeepPots[16], repKeepPotN, repLead;   /* quadros em que cada bola caiu (gravacao / recorte) */
 static Ball repSaveB[16];
 static int repSaveFT[16], repSaveFP[16], repSavePk[16];
-static float repSaveFX[16], repSaveFY[16], repSaveM[16][9];
+static float repSaveFX[16], repSaveFY[16], repSaveM[16][9], repSaveFVX[16], repSaveFVY[16];
 
 /* contexto da partida (mesa, cores, personagens...) para rever o replay depois, pela tela de configurar */
 typedef struct { int tableSel, tTable, tourney, gmode, mode, colSel[2], charSel[4], ballTheme, wbSel[2], gdSel[2]; } RepCtx;
@@ -460,17 +477,19 @@ static void repCtxSet(const RepCtx *c)
     memcpy(wbSel, c->wbSel, sizeof wbSel); memcpy(gdSel, c->gdSel, sizeof gdSel);
 }
 
-static void repReset(void) { repFrame = 0; repPotF = -1; repHave = 0; }
+static void repReset(void) { repFrame = 0; repPotF = -1; repPotN = 0; repHave = 0; }
 
 static void repRecord(void)                           /* chamada 1x por quadro enquanto as bolas rolam */
 {
-    RepFrame *f = &repBuf[repFrame % REPN];
+    RepFrame *f;
     int i;
+    if (repFrame >= REPN) return;                        /* buffer cheio: mantem o inicio da tacada, nao sobrescreve */
+    f = &repBuf[repFrame];
     for (i = 0; i < 16; i++) {
         f->x[i] = b[i].x; f->y[i] = b[i].y; f->z[i] = b[i].z; f->in[i] = (unsigned char)b[i].in;
-        f->fT[i] = (unsigned char)fallT[i]; f->fP[i] = (unsigned char)fallP[i]; f->fX[i] = fallX[i]; f->fY[i] = fallY[i];
+        f->fT[i] = (unsigned char)fallT[i]; f->fP[i] = (unsigned char)fallP[i]; f->fX[i] = fallX[i]; f->fY[i] = fallY[i]; f->fVX[i] = fallVX[i]; f->fVY[i] = fallVY[i];
         memcpy(f->M[i], ballM[i], sizeof f->M[i]);
-        if (fallT[i] == FALLN) { repPotF = repFrame; repPotBall = i; }     /* bola acabou de cair: guarda o quadro */
+        if (fallT[i] == FALLN) { repPotF = repFrame; repPotBall = i; if (repPotN < 16) repPots[repPotN++] = repFrame; }     /* bola acabou de cair: guarda o quadro */
     }
     repFrame++;
 }
@@ -481,7 +500,7 @@ static void repApply(int fi)
     int i;
     for (i = 0; i < 16; i++) {
         b[i].x = f->x[i]; b[i].y = f->y[i]; b[i].z = f->z[i]; b[i].in = f->in[i]; b[i].vx = b[i].vy = 0.0f; b[i].vz = 0.0f;
-        fallT[i] = f->fT[i]; fallP[i] = f->fP[i]; fallX[i] = f->fX[i]; fallY[i] = f->fY[i];
+        fallT[i] = f->fT[i]; fallP[i] = f->fP[i]; fallX[i] = f->fX[i]; fallY[i] = f->fY[i]; fallVX[i] = f->fVX[i]; fallVY[i] = f->fVY[i];
         memcpy(ballM[i], f->M[i], sizeof f->M[i]);
     }
 }
@@ -491,7 +510,7 @@ static void repMaybeStart(void)                       /* chamar logo depois de r
 {
     int i, a, bb, lo, over = (state == S_OVER);
     if (repFrame < 2 || repPotF < 0) return;             /* sem quadros gravados ou nenhuma bola caiu nesta tacada (o replay anterior continua guardado) */
-    lo = repFrame - REPN; if (lo < 0) lo = 0;
+    lo = 0;                                              /* a gravacao nunca sobrescreve: o quadro 0 e o inicio da tacada */
 #if REP_WHOLE
     a = lo;                                              /* da primeira bola em movimento ate todas pararem */
     bb = repFrame - 1;
@@ -502,6 +521,7 @@ static void repMaybeStart(void)                       /* chamar logo depois de r
     if (bb - a < 20 || bb - a + 1 > REPK) return;
     for (i = 0; i <= bb - a; i++) repKeep[i] = repBuf[(a + i) % REPN];
     repKeepN = bb - a + 1; repKeepPot = repPotF - a;
+    { int k; repKeepPotN = 0; for (k = 0; k < repPotN; k++) if (repPots[k] >= a && repPots[k] <= bb) repKeepPots[repKeepPotN++] = repPots[k] - a; }
     if (over) { repHave = 1; repCtxGet(&repCtx); repLaunch(state); }   /* fim de partida: mostra na hora e guarda para rever na tela de configurar */
 }
 
@@ -509,10 +529,10 @@ static void repLaunch(int ret)                        /* guarda o estado atual e
 {
     memcpy(repSaveB, b, sizeof b); memcpy(repSaveFT, fallT, sizeof fallT); memcpy(repSaveFP, fallP, sizeof fallP);
     memcpy(repSavePk, pocketed, sizeof pocketed); memcpy(repSaveFX, fallX, sizeof fallX); memcpy(repSaveFY, fallY, sizeof fallY);
-    memcpy(repSaveM, ballM, sizeof ballM);
+    memcpy(repSaveM, ballM, sizeof ballM); memcpy(repSaveFVX, fallVX, sizeof fallVX); memcpy(repSaveFVY, fallVY, sizeof fallVY);
     repRet = ret; repSaveMsgT = msgTimer;
     repA = 0; repB = repKeepN - 1;
-    repPos = (float)repA; repT = 0; repHold = 0; repSfx = 0;
+    repPos = (float)repA; repT = 0; repHold = 0; repSfx = 0; repLead = 0;
     msgTimer = 0;
     state = S_REPLAY;
 }
@@ -521,7 +541,7 @@ static void repEnd(void)                              /* volta para o estado de 
 {
     memcpy(b, repSaveB, sizeof b); memcpy(fallT, repSaveFT, sizeof fallT); memcpy(fallP, repSaveFP, sizeof fallP);
     memcpy(pocketed, repSavePk, sizeof pocketed); memcpy(fallX, repSaveFX, sizeof fallX); memcpy(fallY, repSaveFY, sizeof fallY);
-    memcpy(ballM, repSaveM, sizeof ballM);
+    memcpy(ballM, repSaveM, sizeof ballM); memcpy(fallVX, repSaveFVX, sizeof fallVX); memcpy(fallVY, repSaveFVY, sizeof fallVY);
     if (repRet == S_OVER) overT = 0; else msgTimer = repSaveMsgT;
     if (repFromSetup) { repCtxSet(&repCtxTmp); repFromSetup = 0; }   /* volta as opcoes da tela de configurar */
     state = repRet;
@@ -534,16 +554,19 @@ static void repWatchPrev(void)                        /* configurar partida: rev
     repLaunch(S_SETUP);
 }
 
+#define REP_LEAD 24                                   /* quadros parado no inicio: mostra a mesa antes da bola sair */
 static void repUpdate(int pressed)                    /* 1 passo do replay (estado S_REPLAY): repete ate apertar X */
 {
-    int fi, near, hasPot = (repKeepPot >= repA && repKeepPot <= repB);
+    int fi, k, near = 0;
     repT++;
     if (repT > 12 && (pressed & (PAD_CROSS | PAD_START))) { repEnd(); return; }      /* X pula o replay */
     fi = (int)repPos; if (fi > repB) fi = repB;
     repApply(fi);
-    if (hasPot && !repSfx && fi >= repKeepPot) { repSfx = 1; SFX(SFX_POCKET, 90); }
-    near = hasPot && fi >= repKeepPot - 25 && fi <= repKeepPot + 25;
-    if (fi >= repB) { if (++repHold > 30) { repPos = (float)repA; repHold = 0; repSfx = 0; } }   /* chegou no fim: recomeca */
+    while (repSfx < repKeepPotN && fi >= repKeepPots[repSfx]) { SFX(SFX_POCKET, 90); repSfx++; }   /* som de cada bola que cai */
+    for (k = 0; k < repKeepPotN; k++)                    /* camera lenta em volta de TODA bola que cai */
+        if (fi >= repKeepPots[k] - 18 && fi <= repKeepPots[k] + FALLN + 10) { near = 1; break; }
+    if (fi >= repB) { if (++repHold > 30) { repPos = (float)repA; repHold = 0; repSfx = 0; repLead = 0; } }   /* chegou no fim: recomeca */
+    else if (fi <= repA && repLead < REP_LEAD) repLead++;                                                   /* segura um instante no inicio da tacada */
     else repPos += near ? REP_SLOW : 1.0f;
 }
 

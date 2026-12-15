@@ -775,7 +775,7 @@ static void shoot(float p)
         b[0].z = 0.01f; b[0].vx *= 0.9f; b[0].vy *= 0.9f;
     }
     jumpArm = 0;
-    breakShot = 0; pwr = 0; charging = 0; follow = FOLLOWN; repReset(); state = S_ROLL;
+    breakShot = 0; pwr = 0; charging = 0; follow = FOLLOWN; repReset(); repRecord(); state = S_ROLL;   /* quadro 0 do replay = mesa no instante da tacada */
 }
 
 /* menu de tacos (SELECT) */
@@ -987,7 +987,7 @@ static int stepPhysics(float dt)
         for (p = 0; p < 6; p++) {
             float dx = b[i].x - PX[p], dy = b[i].y - PY[p], d2 = dx*dx + dy*dy, prc = PRC[p] * pockMul * tpk * ((p == rvBlindPk && cur == 0 && mode == 0 && !training) ? 0.85f : 1.0f), mouth = prc + BALL_R;
             if (!air && d2 < prc*prc) {
-                fallT[i] = FALLN; fallP[i] = p; fallX[i] = b[i].x; fallY[i] = b[i].y;
+                fallT[i] = FALLN; fallP[i] = p; fallX[i] = b[i].x; fallY[i] = b[i].y; fallVX[i] = b[i].vx; fallVY[i] = b[i].vy;
                 b[i].in = 0; b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; pocketed[i] = 1; if (i == 8) pk8 = p; if (i > 0 && RV_ON()) { rvPock[p]++; rvPots++; } SFX(SFX_POCKET, 90); if (!sfxMute) pfxBurst(shEq[SC_CACAPA], PX[p], PY[p]); break;
             }
             if (d2 < mouth*mouth) {                       /* na boca da cacapa: a tabela abre, a bola pode entrar */
@@ -1002,7 +1002,7 @@ static int stepPhysics(float dt)
         if (b[i].in && i > 0 && abilKind == AB_COVA && !air) {       /* coveiro: a cova e uma cacapa extra no meio da mesa; a bola que cai conta como encacapada */
             float gdx = b[i].x - TCX, gdy = b[i].y - TCY;
             if (gdx * gdx + gdy * gdy < GRAVE_R * GRAVE_R) {
-                pocketed[i] = 1; fallT[i] = FALLN; fallP[i] = 6; fallX[i] = b[i].x; fallY[i] = b[i].y;
+                pocketed[i] = 1; fallT[i] = FALLN; fallP[i] = 6; fallX[i] = b[i].x; fallY[i] = b[i].y; fallVX[i] = b[i].vx; fallVY[i] = b[i].vy;
                 b[i].in = 0; b[i].vx = b[i].vy = 0; b[i].z = b[i].vz = 0; SFX(SFX_POCKET, 60);
             }
         }

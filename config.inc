@@ -205,10 +205,11 @@ static const char *tRoundName(int r) { int left = tRounds - r; return left >= 4 
 /* animacoes: tacada, barra de forca e bolas caindo na cacapa */
 #define STRIKEN 6             /* frames da tacada (taco indo ate a bola) */
 #define FOLLOWN 10            /* frames do taco depois da tacada */
-#define FALLN   16            /* frames da bola caindo na cacapa */
+#define FALLN   34            /* frames da bola caindo na cacapa (entra, bate no fundo, volta e afunda) */
 static float barLevel, strikePwr, strikeD0, hitX, hitY;
 static int   strikeK, follow;
 static int   fallT[16], fallP[16];
+static float fallVX[16], fallVY[16];   /* velocidade da bola no instante em que caiu (a queda continua o movimento) */
 /* MESTRE DO TEMPO: foto da mesa antes da tacada; se a tacada perder a partida, oferece voltar no tempo */
 static Ball  tmB[16];
 static int   tmSnap, tmArmed, tmNow, tmSel, tmEight, tmGrp[2];
