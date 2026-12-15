@@ -980,12 +980,12 @@ static float dgCover(int d, float u, float v, float th)
 
 static float digitInk(int n, float gu, float gv)
 {
-    if (n < 10) return dgCover(n, gu, gv, 0.15f);
+    if (n < 10) return dgCover(n, gu, gv, 0.19f);
     {
-        const float sc = 0.72f, gap = 0.40f;           /* dois digitos: cada um a 72%, lado a lado */
+        const float sc = 0.76f, gap = 0.41f;           /* dois digitos: cada um a 72%, lado a lado */
         float u1 = (gu + gap) / sc, u2 = (gu - gap) / sc, v = gv / sc, a, b;
-        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.17f) : 0.0f;
-        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.17f) : 0.0f;
+        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.21f) : 0.0f;
+        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.21f) : 0.0f;
         return a > b ? a : b;
     }
 }

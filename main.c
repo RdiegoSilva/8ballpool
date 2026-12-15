@@ -1565,12 +1565,12 @@ static float dgCover(int d, float u, float v, float th)
 
 static float digitInk(int n, float gu, float gv)
 {
-    if (n < 10) return dgCover(n, gu, gv, 0.15f);
+    if (n < 10) return dgCover(n, gu, gv, 0.19f);
     {
-        const float sc = 0.72f, gap = 0.40f;           /* dois digitos: cada um a 72%, lado a lado */
+        const float sc = 0.76f, gap = 0.41f;           /* dois digitos: cada um a 72%, lado a lado */
         float u1 = (gu + gap) / sc, u2 = (gu - gap) / sc, v = gv / sc, a, b;
-        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.17f) : 0.0f;
-        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.17f) : 0.0f;
+        a = (u1 > -0.65f && u1 < 0.65f) ? dgCover(n / 10, u1, v, 0.21f) : 0.0f;
+        b = (u2 > -0.65f && u2 < 0.65f) ? dgCover(n % 10, u2, v, 0.21f) : 0.0f;
         return a > b ? a : b;
     }
 }
@@ -1686,8 +1686,8 @@ static void drawBallVec(int i, float x, float y, float r)
 #define ATLAS_H 256
 #define SS 2                  /* supersampling da textura */
 #if GFX_HQ
-#define NLON 16               /* malha da esfera: 16x8 = bola mais redonda e numeros sem distorcer (GFX_HQ 0 volta para 12x6) */
-#define NLAT 8
+#define NLON 20               /* malha da esfera: 20x10 = bola mais redonda e numeros sem distorcer (GFX_HQ 0 volta para 12x6) */
+#define NLAT 10
 #else
 #define NLON 12
 #define NLAT 6
@@ -1765,7 +1765,7 @@ static void renderSkin(int id, int ox, int oy)
                 int col = skinCol[id];
                 cr = BC[col][0]; cg = BC[col][1]; cb = BC[col][2];
                 { float lm = cr * 0.30f + cg * 0.59f + cb * 0.11f;                 /* cores mais vivas */
-                  cr = lm + (cr - lm) * 1.18f; cg = lm + (cg - lm) * 1.18f; cb = lm + (cb - lm) * 1.18f;
+                  cr = lm + (cr - lm) * 1.25f; cg = lm + (cg - lm) * 1.25f; cb = lm + (cb - lm) * 1.25f;
                   cr = fminf(fmaxf(cr, 0.0f), 255.0f); cg = fminf(fmaxf(cg, 0.0f), 255.0f); cb = fminf(fmaxf(cb, 0.0f), 255.0f); }
                 if (skinStripe[id] && fabsf(y) > 0.50f) { cr = 252; cg = 252; cb = 246; }
                 else if (skinStripe[id] && fabsf(y) > 0.46f) { cr *= 0.72f; cg *= 0.72f; cb *= 0.72f; }   /* friso escuro: separa a listra do branco */
@@ -1784,9 +1784,9 @@ static void renderSkin(int id, int ox, int oy)
                     float gu[4] = { x, -z, -x, z };
                     float gv = -y;
                     for (k = 0; k < 4; k++)
-                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? (skinStripe[id] ? 0.25f : 0.4225f) : 0.016f)) {
+                        if (d[k] > 0 && gu[k]*gu[k] + gv*gv < (skinNum[id] ? (skinStripe[id] ? 0.25f : 0.3844f) : 0.016f)) {
                             cr = cg = cb = 248;
-                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / (skinStripe[id] ? 0.50f : 0.65f), gv / (skinStripe[id] ? 0.50f : 0.65f)); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
+                            if (skinNum[id]) { float ik = digitInk(id, gu[k] / (skinStripe[id] ? 0.54f : 0.60f), gv / (skinStripe[id] ? 0.54f : 0.60f)); cr = cg = cb = 248.0f - 232.0f * ik; }   /* numero com traco suave */
                             break;
                         }
                 }
@@ -1969,7 +1969,7 @@ static void drawBallMesh(int id, float x, float y, float r)
 #if BALL_3D
             {   /* luz envolvente (half-lambert): o degrade passa suave da luz para a sombra, sem corte duro; borda um pouco mais escura */
                 float wr = 0.5f + 0.5f * dif, wr2 = wr * wr, vzp = vz > 0.0f ? vz : 0.0f;
-                cv = (int)((0.36f + 0.92f * wr2 * (0.45f + 0.55f * wr)) * 128.0f * (0.84f + 0.16f * vzp));
+                cv = (int)((0.52f + 0.80f * wr2 * (0.45f + 0.55f * wr)) * 128.0f * (0.88f + 0.12f * vzp));
             }
 #else
             if (dif < 0) dif = 0;
