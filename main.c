@@ -7524,10 +7524,11 @@ static void hudBall(int id, float x, float y, float r)
     aaLvl = sv;
 }
 
+static int charOln; static float bustYMax;      /* definidos junto do desenho dos personagens */
 static void drawPlayerPanel(int pl)
 {
     float x1 = pl == 0 ? 6.0f : 412.0f, x2 = x1 + 222.0f, y1 = HUD_Y1, y2 = HUD_Y2;
-    float ax1 = pl == 0 ? x1 + 4.0f : x2 - 30.0f, ax2 = ax1 + 26.0f, ay1 = y1 + 4.0f, ay2 = y2 - 4.0f, acx = (ax1 + ax2) * 0.5f;
+    float ax1 = pl == 0 ? x1 + 3.0f : x2 - 35.0f, ax2 = ax1 + 32.0f, ay1 = y1 + 2.0f, ay2 = y2 - 2.0f, acx = (ax1 + ax2) * 0.5f;
     float c0 = pl == 0 ? ax2 + 7.0f : x1 + 9.0f, c1 = pl == 0 ? x2 - 9.0f : ax1 - 7.0f;
     int act = (pl == cur), k, slots = gmode == GM_BR ? 4 : (gmode == GM_PARIMPAR ? 7 : 8);
     const char *nm = pname(pl);
@@ -7545,9 +7546,12 @@ static void drawPlayerPanel(int pl)
 
     /* retrato: moldura fina dourada, fundo na cor do jogador e o personagem */
     cham(ax1 - 1.5f, ay1 - 1.5f, ax2 + 1.5f, ay2 + 1.5f, 4.0f, act ? COL(214, 166, 52) : COL(120, 96, 44));
-    cham(ax1, ay1, ax2, ay2, 3.0f, pl == 0 ? COL(26, 54, 104) : COL(78, 22, 28));
+    cham(ax1, ay1, ax2, ay2, 3.0f, pl == 0 ? COL(90, 150, 230) : COL(226, 100, 104));
+    gradV(ax1 + 2.0f, ay1 + 2.0f, ax2 - 2.0f, ay2 - 2.0f, COL(235, 240, 255), pl == 0 ? COL(120, 170, 235) : COL(240, 150, 150));   /* fundo claro: destaca personagens escuros */
     aaLvl = 0;                                                              /* o personagem do HUD e desenhado sem contorno AA (muitos discos) */
-    drawChar(charSel[pl], acx, ay1 + 17.0f, 0.24f, 0, menuT, 0);
+    bustYMax = 22.0f; charOln = 1;
+    drawChar(charSel[pl], acx, ay1 + 19.0f, 0.36f, 0, menuT, 0);
+    bustYMax = 25.0f; charOln = 0;
     aaLvl = sv;
     rect(ax1 + 3.0f, ay2 - 2.0f, ax2 - 3.0f, ay2, side);
     if (curse[pl]) frameR(ax1 - 3.0f, ay1 - 3.0f, ax2 + 3.0f, ay2 + 3.0f, 2.0f, ((menuT / 10) & 1) ? CA(215, 150, 255, 0x90) : CA(150, 70, 230, 0x90));   /* MALDICAO */
@@ -8700,6 +8704,10 @@ static void uiFoot(int n, const int *ks, const char *const *ls);
 
 /* CATALOGO DE TACOS (estilo 8 Ball Pool): abas em cima, um cartao por taco (nome, raridade, taco comprido, barras de atributos e botao USANDO/EQUIPAR)
    e, embaixo, a habilidade do taco selecionado. Cima/Baixo escolhe, Esq/Dir ou L1/R1 troca de aba, X equipa, O/SELECT volta */
+static void drawBackdropEx(int withBalls);
+static void uiTitle(const char *t);
+static void slant(float x1, float y1, float x2, float y2, float sk, u64 c);
+static void slantG(float x1, float y1, float x2, float y2, float sk, u64 ct, u64 cb);
 static void drawCueMenu(void)
 {
     static const char *SN[4] = { "FORCA", "MIRA", "GIRO", "TEMPO" };
@@ -8731,24 +8739,21 @@ static void drawCueMenu(void)
     float x0, maxw;
     (void)cd;
 
-    rect(0, 0, 640, 448, COL(30, 31, 42));
-    rect(0, 0, 640, 38, COL(40, 41, 56));
-    rect(0, 38, 640, 39, COL(70, 72, 92));
-    text(18, 14, 0.3f, COL(150, 160, 178), pname(cur));
-    text(320.0f - tw(0.62f, "TACOS") * 0.5f, 8, 0.62f, COL(255, 215, 70), "TACOS");
+    drawBackdropEx(0);
+    uiTitle("TACOS");
+    text(18, 14, 0.3f, COL(255, 236, 160), pname(cur));
 
     for (t = 0; t < NCATT; t++) {                                     /* abas */
         float x1 = 8.0f + t * 89.5f, x2 = x1 + 86.0f;
         int on = (t == tab);
-        cham(x1, on ? 42.0f : 46.0f, x2, 70.0f, 4.0f, on ? COL(20, 21, 30) : COL(76, 78, 104));
-        if (on) rect(x1 + 10, 68, x2 - 10, 70, COL(255, 215, 70));
+        slant(x1 - 1.0f, on ? 41.0f : 45.0f, x2 + 1.0f, 71.0f, 5.0f, on ? COL(255, 236, 130) : COL(190, 146, 50));
+        slantG(x1, on ? 42.0f : 46.0f, x2, 70.0f, 5.0f, on ? COL(255, 216, 24) : COL(62, 50, 128), on ? COL(222, 164, 0) : COL(26, 20, 66));
         {
             float sc = 0.36f, w = tw(sc, CATT_N[t]);
             if (w > 78.0f) { sc *= 78.0f / w; w = 78.0f; }
-            text((x1 + x2) * 0.5f - w * 0.5f, on ? 50.0f : 52.0f, sc, t == 5 ? rarCol(5) : (on ? COL(255, 230, 110) : COL(225, 228, 240)), CATT_N[t]);
+            text((x1 + x2) * 0.5f - w * 0.5f, on ? 50.0f : 52.0f, sc, t == 5 ? rarCol(5) : (on ? COL(20, 16, 4) : COL(255, 255, 255)), CATT_N[t]);
         }
     }
-    rect(0, 70, 640, 71, COL(70, 72, 92));
 
     top = idx - 1; if (top > n - V) top = n - V; if (top < 0) top = 0;
     for (i = 0; i < V && top + i < n; i++) {                          /* um cartao por taco */
@@ -8760,8 +8765,10 @@ static void drawCueMenu(void)
         float y = 76.0f + i * 65.0f;
         v4[0] = d->force; v4[1] = d->aim; v4[2] = d->effect; v4[3] = d->ctl;
         if (sel) cham(12, y - 2, 608, y + 60, 5.0f, CA(255, 215, 60, 0xd0 + (int)(0x2f * sinf(menuT * 0.15f))));
-        cham(14, y, 606, y + 58, 4.0f, sel ? COL(88, 90, 124) : COL(66, 68, 92));
-        rect(16, y, 604, y + 1, CA(255, 255, 255, 0x1c));
+        cham(14, y, 606, y + 58, 4.0f, sel ? COL(58, 46, 124) : COL(30, 24, 74));
+        gradH(18, y + 2, 320, y + 56, CA(255, 255, 255, sel ? 0x16 : 0x08), CA(255, 255, 255, 0x00));
+        cham(20, y + 27, 330, y + 50, 6.0f, COL(8, 70, 46));                        /* vitrine de feltro sob o taco */
+        gradV(24, y + 29, 326, y + 48, COL(20, 122, 78), COL(8, 76, 50));
         textFit(24, y + 5, 0.46f, COL(255, 255, 255), d->name, 190.0f);
         if (cc >= 0) { rn = RAR_NAME[CHAR_RAR[cc]]; rc = rarCol(CHAR_RAR[cc]); }
         else if (c == 13 || (c >= 19 && c <= 23)) { rn = "PAIS"; rc = COL(120, 235, 150); }
@@ -8772,13 +8779,13 @@ static void drawCueMenu(void)
             float yy = y + 6.0f + k * 12.0f;
             text(346, yy, 0.26f, COL(235, 236, 246), SN[k]);
             for (q = 0; q < 10; q++)
-                rect(396.0f + q * 8.0f, yy + 1, 396.0f + q * 8.0f + 7.0f, yy + 8, q < (v4[k] + 5) / 10 ? COL(225, 228, 245) : COL(52, 54, 72));
+                rect(396.0f + q * 8.0f, yy + 1, 396.0f + q * 8.0f + 7.0f, yy + 8, q < (v4[k] + 5) / 10 ? (k == 0 ? COL(255,110,60) : k == 1 ? COL(110,230,140) : k == 2 ? COL(90,170,255) : COL(200,140,255)) : COL(12, 10, 34));
         }
-        cham(494, y + 11, 596, y + 47, 5.0f, eq ? COL(100, 102, 146) : COL(58, 168, 80));
-        rect(498, y + 12, 592, y + 14, CA(255, 255, 255, 0x22));
+        slant(492, y + 11, 594, y + 47, 6.0f, eq ? COL(255, 236, 130) : COL(130, 240, 150));
+        slantG(494, y + 13, 592, y + 45, 5.0f, eq ? COL(255, 216, 24) : COL(62, 190, 84), eq ? COL(222, 164, 0) : COL(24, 110, 46));
         {
             const char *bl = eq ? "USANDO" : "EQUIPAR";
-            text(545.0f - tw(0.42f, bl) * 0.5f, y + 22, 0.42f, COL(255, 255, 255), bl);
+            text(545.0f - tw(0.42f, bl) * 0.5f, y + 22, 0.42f, eq ? COL(20, 16, 4) : COL(255, 255, 255), bl);
         }
     }
     if (n > V) {                                                      /* barra de rolagem */
@@ -8788,7 +8795,7 @@ static void drawCueMenu(void)
     }
 
     /* habilidade do taco selecionado */
-    hbox(14, 338, 606, 396, ab ? CA(255, 215, 60, 0x70) : CA(90, 96, 112, 0x60), CA(14, 18, 32, 0xa0));
+    hbox(14, 338, 606, 396, ab ? CA(255, 215, 60, 0x70) : CA(90, 96, 112, 0x60), CA(34, 26, 82, 0xc0));
     x0 = 24.0f;
     if (ch >= 0) { drawChar(ch, 44.0f, 372.0f, 0.4f, 0, menuT, 0); x0 = 74.0f; }
     maxw = 596.0f - x0;
