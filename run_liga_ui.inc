@@ -701,7 +701,13 @@ static void csTile(int slot, float x, float y)
         bustYMax = 29.0f; charOln = (CS_OUTLINE_ALL || isCur || col >= 0);                  /* carta: mostra mais do corpo (ombros e bracos); contorno escuro so na carta em foco/escolhida */
         drawChar(csOrd[slot], x + w * 0.5f, y + 20.5f, 0.44f, isCur ? 1 : 0, menuT, 0);
         bustYMax = 25.0f; charOln = 0;
-        rect(x + 6.0f, y + h - 6.0f, x + w - 6.0f, y + h - 4.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
+        rect(x + 3.0f, y + h - 15.0f, x + w - 3.0f, y + h - 3.0f, CA(5, 8, 20, 0xb8));             /* faixa de nome legivel */
+        textFit(x + 4.0f, y + h - 13.0f, 0.22f, isCur ? COL(255,245,170) : COL(238,242,255), CHAR_NAME[csOrd[slot]], w - 8.0f);
+        rect(x + 6.0f, y + h - 2.5f, x + w - 6.0f, y + h - 1.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
+        if (isCur) {
+            cham(x + w - 15.0f, y + 3.0f, x + w - 3.0f, y + 15.0f, 3.0f, COL(255,215,60));
+            text(x + w - 12.0f, y + 4.0f, 0.22f, COL(20,20,30), ">");
+        }
     } else if (slot == CS_RND) {
         text(x + w * 0.5f - tw(0.9f, "?") * 0.5f, y + 6.0f, 0.9f, COL(255,230,120), "?");
         text(x + w * 0.5f - tw(0.22f, "ALEATORIO") * 0.5f, y + h - 12.0f, 0.22f, COL(215,220,232), "ALEATORIO");
@@ -858,9 +864,11 @@ static void drawCharSelect(void)
     for (i = 0; i < CS_COLS * CS_ROWS; i++)
         csTile(i, x0 + (i % CS_COLS) * (tw0 + gx), y0 + (i / CS_COLS) * (th0 + gy));
     /* faixa de informacao (estilo letreiro) */
-    rect(0, 244, 640, 262, CA(74, 34, 130, 0x50));
-    rect(0, 244, 640, 246, CA(255, 205, 60, 0x70));
-    rect(0, 260, 640, 262, CA(255, 205, 60, 0x70));
+    rect(0, 240, 640, 266, CA(5, 8, 24, 0x88));
+    gradV(12, 244, 628, 262, CA(74, 34, 130, 0x50), CA(20, 30, 62, 0x30));
+    rect(0, 240, 640, 242, CA(255, 205, 60, 0x80));
+    rect(0, 264, 640, 266, CA(255, 205, 60, 0x70));
+    rect(12, 247, 628, 248, CA(255,255,255,0x12));
     if (csStage >= csN()) {
         if ((menuT / 25) & 1) textC(248, 0.34f, COL(120,255,150), "PRONTO! X OU START: PROXIMA ETAPA   O: VOLTAR");
         else                  textC(248, 0.34f, COL(255,240,150), "TODOS OS JOGADORES ESTAO PRONTOS");

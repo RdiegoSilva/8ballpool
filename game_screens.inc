@@ -64,7 +64,10 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     const unsigned char *c = CARD_C[it];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
     int k, nb = 6;
-    if (sel) rect(x - 6, y - 6, x + w + 6, y + h + 6, CA(255, 225, 90, 0x16 + (int)(0x14 * pul)));
+    if (sel) {
+        rect(x - 8, y - 8, x + w + 8, y + h + 8, CA(255, 225, 90, 0x12 + (int)(0x18 * pul)));
+        outlineRect(x - 5, y - 5, x + w + 5, y + h + 5, CA(255, 236, 120, 0x68));
+    }
     rect(x + 3, y + 5, x + w + 3, y + h + 6, CA(0, 0, 0, 0x38));                                 /* sombra */
     cham(x - 2, y - 2, x + w + 2, y + h + 2, 6.0f, sel ? COL(255, 236, 120) : COL(14, 12, 30));   /* borda */
     cham(x, y, x + w, y + h, 5.0f, COL(c[3] * 6 / 10, c[4] * 6 / 10, c[5] * 6 / 10));            /* aro escuro */

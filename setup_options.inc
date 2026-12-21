@@ -492,7 +492,13 @@ static void drawOptionsScreen(void)
         float y = OY0[i];
         int sel = (i == optSel);
         u64 tc = sel ? COL(255,240,150) : COL(180,190,200);
-        if (sel) selBar(78, 562, y, 22);
+        if (sel) {
+            rect(84, y - 4, 556, y + 23, CA(255, 215, 60, 0x12));
+            rect(84, y - 4, 86, y + 23, COL(255, 215, 60));
+            selBar(78, 562, y, 22);
+        } else {
+            rect(92, y + 23, 548, y + 24, CA(255,255,255,0x0b));
+        }
         text(112, y + 1, 0.46f, tc, LB[i]);
         switch (i) {
         case OP_SND:  uiToggle(544, y, sndOn, "LIGADO", "DESLIGADO"); break;
