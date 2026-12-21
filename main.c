@@ -9775,8 +9775,9 @@ static void bracketInput(u32 pr)
 }
 
 /* ---------- SELETOR DE PERSONAGEM (etapa 1): grade de retratos, cursor por jogador, pedestais e PRONTO ---------- */
-#define CS_COLS 7
-#define CS_ROWS 3
+#define CS_COLS 4
+#define CS_ROWS 6
+#define CS_PAGE 8                                     /* cartas grandes por pagina (4 x 2) */
 #define CS_RND  NCHARS                                /* casa do ALEATORIO (depois dos personagens; as ultimas casas ficam vazias) */
 static int csStage, csReady[4], csPos, csInit;        /* csStage: 0 jogador 1 escolhe, 1 jogador 2 (ou BOT) escolhe, 2 os dois prontos */
 static const u8 CSC[4][3] = { {255,215,60}, {90,220,255}, {255,140,60}, {150,255,130} };   /* cor de cada jogador: dourado e ciano */
@@ -10585,45 +10586,35 @@ static void rarRGB(int r, int *R3, int *G3, int *B3)                /* mesma cor
 static void textCF(float cx, float y, float sc, u64 c, const char *t, float maxw);
 static void csTile(int slot, float x, float y)
 {
-    const float w = 44.0f, h = 38.0f, sk = 6.0f;
+    const float w = 80.0f, h = 92.0f;
     int i, ch = csChooser(), isCur = (slot == csPos && csStage < csN()), own = -1, col;
-    float pu = 0.5f + 0.5f * sinf(menuT * 0.2f);
-    u64 bc;
-    int rr = 96, rg = 104, rb = 122;                              /* cor da carta: a da raridade (ou cinza se vazia) */
+    u64 bc, ink;
     for (i = 0; i < csN(); i++) if (csReady[i] && slot == csSlot(i)) own = i;
     col = isCur ? ch : own;
-    if (isCur) y -= 3.0f;                                         /* a carta escolhida sobe um pouco */
+    ink = isCur ? COL(24, 16, 60) : COL(255, 255, 255);
+    bc = col >= 0 ? COL(CSC[col][0], CSC[col][1], CSC[col][2]) : COL(150, 140, 220);
+    if (col >= 0) rect(x - 4.0f, y - 4.0f, x + w + 4.0f, y + h + 4.0f, bc);
+    rect(x - 2.0f, y - 2.0f, x + w + 2.0f, y + h + 2.0f, COL(255, 255, 255));
+    gradV(x, y, x + w, y + h, isCur ? COL(255, 255, 255) : COL(70, 56, 150), isCur ? COL(200, 196, 240) : COL(28, 22, 76));
     csOrdInit();
-    if (slot < NCHARS) rarRGB(CHAR_RAR[csOrd[slot]], &rr, &rg, &rb);
-    if (col >= 0) {                                               /* brilho em volta da carta */
-        int a = isCur ? 0x20 + (int)(0x24 * pu) : 0x30;
-        slant(x - 4.0f, y - 4.0f, x + w + 4.0f, y + h + 4.0f, sk, CA(CSC[col][0], CSC[col][1], CSC[col][2], a));
-    }
-    bc = col >= 0 ? COL(CSC[col][0], CSC[col][1], CSC[col][2]) : COL(rr / 2 + 30, rg / 2 + 30, rb / 2 + 30);
-    slant(x + 2.0f, y + 4.0f, x + w + 2.0f, y + h + 4.0f, sk, CA(0, 0, 0, 0x34));                 /* sombra */
-    slant(x - 1.5f, y - 1.5f, x + w + 1.5f, y + h + 1.5f, sk, bc);                                /* borda */
-    slantG(x, y, x + w, y + h, sk, isCur ? COL(255, 214, 20) : COL(168, 170, 172), isCur ? COL(200, 146, 0) : COL(78, 80, 84));
     if (slot < NCHARS) {
-        float cx = x + w * 0.5f + sk * 0.5f;
-        discN(cx, y + 15.0f, 15.0f, CA(rr, rg, rb, 0x1c), 14);
-        bustYMax = 21.0f; charOln = (CS_OUTLINE_ALL || isCur || col >= 0);
-        drawChar(csOrd[slot], cx, y + 15.0f, 0.32f, isCur ? 1 : 0, menuT, 0);
+        bustYMax = 32.0f; charOln = 1;
+        drawChar(csOrd[slot], x + w * 0.5f, y + 42.0f, 0.78f, isCur ? 1 : 0, menuT, 0);
         bustYMax = 25.0f; charOln = 0;
-        slantSeg(x, x + w, y, h, sk, 0.9f, 1.0f, rarCol(CHAR_RAR[csOrd[slot]]));                  /* faixa da raridade */
+        textCF(x + w * 0.5f, y + 79.0f, 0.3f, ink, CHAR_NAME[csOrd[slot]], w - 4.0f);
     } else if (slot == CS_RND) {
-        text(x + w * 0.5f + 3.0f - tw(0.7f, "?") * 0.5f, y + 8.0f, 0.7f, COL(255,230,120), "?");
-    } else {
-        text(x + w * 0.5f + 3.0f - tw(0.7f, "?") * 0.5f, y + 8.0f, 0.7f, COL(60,56,86), "?");
+        text(x + w * 0.5f - tw(1.6f, "?") * 0.5f, y + 20.0f, 1.6f, ink, "?");
+        textCF(x + w * 0.5f, y + 79.0f, 0.3f, ink, "ALEATORIO", w - 4.0f);
     }
     if (isCur && slot < NCHARS && csTaken(ch, slot)) {
-        slant(x, y, x + w, y + h, sk, CA(0, 0, 0, 0x50));
-        text(x + w * 0.5f + 3.0f - tw(0.2f, "EM USO") * 0.5f, y + 14.0f, 0.2f, COL(255,120,110), "EM USO");
+        rect(x, y, x + w, y + h, CA(0, 0, 0, 0x50));
+        textCF(x + w * 0.5f, y + 36.0f, 0.3f, COL(255, 120, 110), "EM USO", w - 4.0f);
     }
     if (col >= 0) {                                               /* etiqueta: de quem e a carta */
         const char *tg = (col == 1 && oppSel == 0) ? "BOT" : (col == 1 ? "P2" : (col == 2 ? "P3" : (col == 3 ? "P4" : "P1")));
-        float tgw = tw(0.2f, tg) + 7.0f;
-        slant(x + 1.0f, y + 1.0f, x + 1.0f + tgw, y + 11.0f, 3.0f, COL(CSC[col][0], CSC[col][1], CSC[col][2]));
-        text(x + 5.0f, y + 2.0f, 0.2f, COL(10, 12, 24), tg);
+        float tx = (col & 1) ? x + w - 28.0f : x;
+        rect(tx, y, tx + 28.0f, y + 14.0f, bc);
+        textCF(tx + 14.0f, y + 3.0f, 0.26f, COL(10, 12, 24), tg, 26.0f);
     }
 }
 
@@ -10801,10 +10792,15 @@ static void drawCharSelect(void)
         csFig(1, 569.0f, 186.0f, 1.5f, 366.0f, 1);
     }
 
-    /* grade de retratos */
-    for (i = 0; i < CS_COLS * CS_ROWS; i++)
-        csTile(i, x0 + (i % CS_COLS) * (tw0 + gx), y0 + (i / CS_COLS) * (th0 + gy));
-    if (!SOLO) textC(192.0f, 0.5f, COL(255, 215 + (int)(30 * sinf(menuT * 0.07f)), 70), "VS");
+    /* grade de retratos: a pagina acompanha o cursor */
+    {
+        int first = (csPos / CS_PAGE) * CS_PAGE;
+        char pg[24];
+        for (i = 0; i < CS_PAGE && first + i <= CS_RND; i++)
+            csTile(first + i, 152.5f + (i % CS_COLS) * 85.0f, 66.0f + (i / CS_COLS) * 98.0f);
+        sprintf(pg, "PAGINA %d/%d", csPos / CS_PAGE + 1, CS_RND / CS_PAGE + 1);
+        textCF(320.0f, 260.0f, 0.24f, COL(255, 214, 40), pg, 120.0f);
+    }
 
     /* ficha do personagem sob o cursor: nome, raridade, taco e barras de atributo */
     sl = csPos;
@@ -10812,48 +10808,35 @@ static void drawCharSelect(void)
     hasId = sl < NCHARS;
     id = hasId ? csOrd[sl] : 0;
     taken = hasId && csTaken(ch, sl);
-    panel(152.0f, 212.0f, 488.0f, 396.0f);
+    panel(152.0f, 272.0f, 488.0f, 396.0f);
     if (hasId) {
         static const char *const SN[4] = { "FORCA", "EFEITO", "MIRA", "CONTROLE" };
         static const u8 SCOL[4][3] = { {255,110,60}, {90,170,255}, {110,230,140}, {200,140,255} };
         const CueDef *cd = &CUES[CHAR_CUE[id] >= 0 ? CHAR_CUE[id] : 0];
         int sv[4], q, rr, rg, rb;
-        char buf[64];
+        char buf[96];
         sv[0] = cd->force; sv[1] = cd->effect; sv[2] = cd->aim; sv[3] = cd->ctl;
-        textCF(320.0f, 220.0f, 0.56f, taken ? COL(255, 140, 120) : COL(255, 248, 220), CHAR_NAME[id], 300.0f);
         rarRGB(CHAR_RAR[id], &rr, &rg, &rb);
-        if (taken) {
-            sprintf(buf, "EM USO PELO JOGADOR %d", csOwner(ch, sl) + 1);
-            textCF(320.0f, 250.0f, 0.28f, COL(255, 140, 120), buf, 300.0f);
-        } else {
-            float pw = tw(0.26f, RAR_NAME[CHAR_RAR[id]]) + 28.0f;
-            slant(320.0f - pw * 0.5f - 4.0f, 248.0f, 320.0f + pw * 0.5f - 4.0f, 264.0f, 6.0f, COL(rr, rg, rb));
-            textCF(320.0f, 251.0f, 0.26f, COL(10, 12, 24), RAR_NAME[CHAR_RAR[id]], pw - 10.0f);
-        }
+        if (taken) sprintf(buf, "EM USO PELO JOGADOR %d", csOwner(ch, sl) + 1);
+        else sprintf(buf, "%s - %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]]);
+        textCF(320.0f, 278.0f, 0.38f, taken ? COL(255, 140, 120) : COL(rr, rg, rb), buf, 320.0f);
         for (q = 0; q < 4; q++) {
-            float yy = 276.0f + q * 22.0f, bx = 262.0f;
+            float yy = 298.0f + q * 17.0f, bx = 262.0f;
             int n = (sv[q] + 5) / 10, b2;
-            char vb[8];
-            text(172.0f, yy, 0.28f, COL(175, 185, 200), SN[q]);
-            slant(bx - 2.0f, yy, bx + 172.0f, yy + 12.0f, 4.0f, COL(14, 18, 34));
+            text(172.0f, yy, 0.26f, COL(215, 220, 230), SN[q]);
             for (b2 = 0; b2 < 10; b2++)
-                if (b2 < n) slant(bx + b2 * 17.0f + 1.0f, yy + 2.0f, bx + b2 * 17.0f + 14.0f, yy + 10.0f, 3.0f, COL(SCOL[q][0], SCOL[q][1], SCOL[q][2]));
-            sprintf(vb, "%d", sv[q]);
-            text(bx + 184.0f, yy, 0.26f, COL(255, 255, 255), vb);
+                slant(bx + b2 * 19.0f, yy + 1.0f, bx + b2 * 19.0f + 15.0f, yy + 10.0f, 3.0f,
+                      b2 < n ? COL(SCOL[q][0], SCOL[q][1], SCOL[q][2]) : COL(40, 48, 60));
         }
-        if (id == CH_MEU) textCF(320.0f, 366.0f, 0.28f, COL(150, 225, 170), "QUADRADO: PERSONALIZAR", 300.0f);
+        if (id == CH_MEU) textCF(320.0f, 374.0f, 0.28f, COL(150, 225, 170), "QUADRADO: PERSONALIZAR", 310.0f);
         else {
-            sprintf(buf, "TACO: %s", CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO");
-            textCF(320.0f, 364.0f, 0.28f, COL(150, 220, 255), buf, 300.0f);
-            sprintf(buf, "MESA: %s", CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
-            textCF(320.0f, 380.0f, 0.26f, COL(190, 200, 215), buf, 300.0f);
+            sprintf(buf, "TACO: %s  MESA: %s", CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO",
+                    CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
+            textCF(320.0f, 374.0f, 0.26f, COL(190, 220, 255), buf, 320.0f);
         }
     } else if (sl == CS_RND) {
-        textCF(320.0f, 224.0f, 0.56f, COL(255, 230, 120), "ALEATORIO", 300.0f);
-        text(320.0f - tw(1.6f, "?") * 0.5f, 270.0f, 1.6f, COL(255, 230, 120), "?");
-        textCF(320.0f, 366.0f, 0.28f, COL(190, 200, 215), "SORTEIA UM PERSONAGEM NA HORA DE JOGAR", 310.0f);
-    } else {
-        textCF(320.0f, 300.0f, 0.5f, COL(120, 130, 148), "EM BREVE", 300.0f);
+        textCF(320.0f, 310.0f, 0.5f, COL(255, 230, 120), "ALEATORIO", 300.0f);
+        textCF(320.0f, 346.0f, 0.28f, COL(190, 200, 215), "SORTEIA UM PERSONAGEM NA HORA DE JOGAR", 310.0f);
     }
     if (csStage >= csN()) {                                         /* todos prontos */
         slant(152.0f, 399.0f, 480.0f, 420.0f, 8.0f, ((menuT / 25) & 1) ? COL(30, 130, 60) : COL(20, 90, 44));
