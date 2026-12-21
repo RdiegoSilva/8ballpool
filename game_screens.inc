@@ -64,10 +64,7 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     const unsigned char *c = CARD_C[it];
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
     int k, nb = 6;
-    if (sel) {
-        rect(x - 8, y - 8, x + w + 8, y + h + 8, CA(255, 225, 90, 0x12 + (int)(0x18 * pul)));
-        outlineRect(x - 5, y - 5, x + w + 5, y + h + 5, CA(255, 236, 120, 0x68));
-    }
+    if (sel) rect(x - 6, y - 6, x + w + 6, y + h + 6, CA(255, 225, 90, 0x16 + (int)(0x14 * pul)));
     rect(x + 3, y + 5, x + w + 3, y + h + 6, CA(0, 0, 0, 0x38));                                 /* sombra */
     cham(x - 2, y - 2, x + w + 2, y + h + 2, 6.0f, sel ? COL(255, 236, 120) : COL(14, 12, 30));   /* borda */
     cham(x, y, x + w, y + h, 5.0f, COL(c[3] * 6 / 10, c[4] * 6 / 10, c[5] * 6 / 10));            /* aro escuro */
@@ -88,10 +85,6 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     textCF(cx + 1.5f, y1 + 2.0f, 0.36f, CA(0, 0, 0, 0x70), L1[it], w - 10.0f);                  /* titulo: mesma fonte em todos os cartoes */
     textCF(cx, y1, 0.36f, COL(255, 255, 255), L1[it], w - 10.0f);
     textCF(cx, y1 + 19.0f, 0.215f, COL(235, 245, 255), L2[it], w - 10.0f);
-    if (it == 7 || it == 8) {                                                                    /* etiqueta NOVO */
-        cham(x + w - 33.0f, y + 6.0f, x + w - 6.0f, y + 19.0f, 3.0f, COL(255, 210, 60));
-        textCF(x + w - 19.5f, y + 8.0f, 0.22f, COL(110, 30, 20), "NOVO", 24.0f);
-    }
     if (!sel) rect(x + 3.0f, y + 3.0f, x + w - 3.0f, y + h - 3.0f, CA(0, 0, 20, 0x26));         /* os outros cartoes ficam um pouco mais escuros */
     else tri(cx - 7.0f, y + h + 7.0f, cx + 7.0f, y + h + 7.0f, cx, y + h + 15.0f, COL(255, 225, 90));   /* seta para a caixa de informacoes */
 }

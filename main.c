@@ -10616,6 +10616,7 @@ static void rarRGB(int r, int *R3, int *G3, int *B3)                /* mesma cor
 #ifndef CS_OUTLINE_ALL
 #define CS_OUTLINE_ALL 0   /* 1 = todas as cartas da escolha com contorno (mais bonito, mas pesa no menu e pode faltar audio); 0 = so a carta em foco e as escolhidas */
 #endif
+static void textCF(float cx, float y, float sc, u64 c, const char *t, float maxw);
 static void csTile(int slot, float x, float y)
 {
     const float w = 62.0f, h = 50.0f;
@@ -10647,7 +10648,10 @@ static void csTile(int slot, float x, float y)
         bustYMax = 29.0f; charOln = (CS_OUTLINE_ALL || isCur || col >= 0);                  /* carta: mostra mais do corpo (ombros e bracos); contorno escuro so na carta em foco/escolhida */
         drawChar(csOrd[slot], x + w * 0.5f, y + 20.5f, 0.44f, isCur ? 1 : 0, menuT, 0);
         bustYMax = 25.0f; charOln = 0;
-        rect(x + 6.0f, y + h - 6.0f, x + w - 6.0f, y + h - 4.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
+        rect(x + 3.0f, y + h - 13.0f, x + w - 3.0f, y + h - 3.0f, CA(4, 6, 18, 0xa0));               /* faixa do nome */
+        rect(x + 3.0f, y + h - 13.0f, x + w - 3.0f, y + h - 12.0f, rarCol(CHAR_RAR[csOrd[slot]]));   /* linha da raridade */
+        textCF(x + w * 0.5f, y + h - 11.0f, 0.2f, isCur ? COL(255, 245, 190) : COL(200, 208, 222), CHAR_NAME[csOrd[slot]], w - 8.0f);
+        star4(x + w - 9.0f, y + 8.0f, 2.0f + CHAR_RAR[csOrd[slot]] * 0.5f, CA(rr, rg, rb, 0x90 + (int)(0x50 * pu)));   /* brilho: mais raro, maior */
     } else if (slot == CS_RND) {
         text(x + w * 0.5f - tw(0.9f, "?") * 0.5f, y + 6.0f, 0.9f, COL(255,230,120), "?");
         text(x + w * 0.5f - tw(0.22f, "ALEATORIO") * 0.5f, y + h - 12.0f, 0.22f, COL(215,220,232), "ALEATORIO");
@@ -10686,6 +10690,10 @@ static void csPed(int pl, float px)                               /* pedestal: o
     ell(px, 393.0f, 46.0f, 8.0f, COL(26,30,48));                 /* plataforma */
     ell(px, 391.0f, 42.0f, 6.0f, ac);
     ell(px, 390.0f, 36.0f, 4.0f, COL(18,22,38));
+    if (on) for (k = 0; k < 3; k++) {                            /* faiscas em volta do personagem */
+        float tws = 0.5f + 0.5f * sinf(menuT * 0.11f + k * 2.3f);
+        star4(px + (k - 1) * 40.0f + sinf(menuT * 0.03f + k) * 6.0f, 300.0f - k * 14.0f - tws * 6.0f, 1.5f + 2.5f * tws, CA(CSC[pl][0], CSC[pl][1], CSC[pl][2], 0x60 + (int)(0x60 * tws)));
+    }
     charOln = 1; drawChar(ci, px, 306.0f + bob, 0.74f, on ? 1 : 0, menuT, 1); charOln = 0;
     {                                                            /* placa do jogador */
         float pw = tw(0.3f, who) + 22.0f;
@@ -10804,9 +10812,11 @@ static void drawCharSelect(void)
     for (i = 0; i < CS_COLS * CS_ROWS; i++)
         csTile(i, x0 + (i % CS_COLS) * (tw0 + gx), y0 + (i / CS_COLS) * (th0 + gy));
     /* faixa de informacao (estilo letreiro) */
-    rect(0, 244, 640, 262, CA(74, 34, 130, 0x50));
-    rect(0, 244, 640, 246, CA(255, 205, 60, 0x70));
-    rect(0, 260, 640, 262, CA(255, 205, 60, 0x70));
+    gradV(0, 243, 640, 263, CA(110, 52, 190, 0x70), CA(40, 18, 84, 0x70));
+    rect(0, 243, 640, 245, CA(255, 205, 60, 0x80));
+    rect(0, 261, 640, 263, CA(255, 205, 60, 0x80));
+    for (i = 0; i < 6; i++) rect(14.0f + i * 7.0f, 249, 18.0f + i * 7.0f, 257, CA(255, 205, 60, 0x28 + i * 0x10));   /* setas do letreiro */
+    for (i = 0; i < 6; i++) rect(626.0f - i * 7.0f, 249, 622.0f - i * 7.0f, 257, CA(255, 205, 60, 0x28 + i * 0x10));
     if (csStage >= csN()) {
         if ((menuT / 25) & 1) textC(248, 0.34f, COL(120,255,150), "PRONTO! X OU START: PROXIMA ETAPA   O: VOLTAR");
         else                  textC(248, 0.34f, COL(255,240,150), "TODOS OS JOGADORES ESTAO PRONTOS");
@@ -11324,6 +11334,12 @@ static void drawOptionsScreen(void)
         int sel = (i == optSel);
         u64 tc = sel ? COL(255,240,150) : COL(180,190,200);
         if (sel) selBar(78, 562, y, 22);
+        else {                                                  /* marca da secao + divisoria fina */
+            static const u8 SC[4][3] = { {120,200,255}, {200,140,255}, {120,230,150}, {255,190,110} };
+            const u8 *sk = SC[i <= OP_VOL ? 0 : (i <= OP_CAM ? 1 : (i <= OP_LOAD ? 2 : 3))];
+            rect(80, y + 2, 83, y + 18, CA(sk[0], sk[1], sk[2], 0x90));
+            rect(100, y + 22, 548, y + 23, CA(255, 255, 255, 0x0c));
+        }
         text(112, y + 1, 0.46f, tc, LB[i]);
         switch (i) {
         case OP_SND:  uiToggle(544, y, sndOn, "LIGADO", "DESLIGADO"); break;
@@ -12126,10 +12142,6 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
     textCF(cx + 1.5f, y1 + 2.0f, 0.36f, CA(0, 0, 0, 0x70), L1[it], w - 10.0f);                  /* titulo: mesma fonte em todos os cartoes */
     textCF(cx, y1, 0.36f, COL(255, 255, 255), L1[it], w - 10.0f);
     textCF(cx, y1 + 19.0f, 0.215f, COL(235, 245, 255), L2[it], w - 10.0f);
-    if (it == 7 || it == 8) {                                                                    /* etiqueta NOVO */
-        cham(x + w - 33.0f, y + 6.0f, x + w - 6.0f, y + 19.0f, 3.0f, COL(255, 210, 60));
-        textCF(x + w - 19.5f, y + 8.0f, 0.22f, COL(110, 30, 20), "NOVO", 24.0f);
-    }
     if (!sel) rect(x + 3.0f, y + 3.0f, x + w - 3.0f, y + h - 3.0f, CA(0, 0, 20, 0x26));         /* os outros cartoes ficam um pouco mais escuros */
     else tri(cx - 7.0f, y + h + 7.0f, cx + 7.0f, y + h + 7.0f, cx, y + h + 15.0f, COL(255, 225, 90));   /* seta para a caixa de informacoes */
 }

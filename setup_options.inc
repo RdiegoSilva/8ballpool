@@ -475,7 +475,7 @@ static void drawOptionsScreen(void)
                                    "VOLUME DAS MUSICAS (OS EFEITOS NAO MUDAM)", "ANIMACOES DAS MESAS E BRILHO DA MIRA",
                                    "BARRA DE TECLAS E DICAS NA MIRA", "VISAO: 3D, NORMAL, 1A PESSOA OU TV",
                                    "GRAVA SEU PROGRESSO EM UM DOS 5 SLOTS", "CARREGA O PROGRESSO DE UM DOS 5 SLOTS", "CRIADOR E VERSAO DO JOGO" };
-    static const float OY0[NOP] = { 68, 94, 120, 166, 192, 218, 264, 290, 336 };
+    static const float OY0[NOP] = { 68, 92, 116, 164, 188, 212, 260, 284, 332 };
     static const int fk[5] = { 6, 7, 0, 1, 3 };
     static const char *const fl[5] = { "ESCOLHER", "MUDAR", "OK", "VOLTAR", "SENHAS" };
     char buf[32];
@@ -483,8 +483,8 @@ static void drawOptionsScreen(void)
     if (pScr == 3) { pwDraw(); return; }
     if (slScr) { slotDraw(); return; }
     uiTitle("OPCOES");
-    panel(64, 40, 576, 364);
-    uiSection(94, 548, 48, COL(120,200,255), "AUDIO E CONTROLES");
+    panel(70, 42, 570, 360);
+    uiSection(94, 548, 48, COL(120,200,255), "AUDIO");
     uiSection(94, 548, 144, COL(200,140,255), "VISUAL");
     uiSection(94, 548, 240, COL(120,230,150), "SALVAR E CARREGAR");
     uiSection(94, 548, 310, COL(255,190,110), "SOBRE");
@@ -492,14 +492,14 @@ static void drawOptionsScreen(void)
         float y = OY0[i];
         int sel = (i == optSel);
         u64 tc = sel ? COL(255,240,150) : COL(180,190,200);
-        if (sel) {
-            rect(84, y - 4, 556, y + 23, CA(255, 215, 60, 0x12));
-            rect(84, y - 4, 86, y + 23, COL(255, 215, 60));
-            selBar(78, 562, y, 22);
-        } else {
-            rect(92, y + 23, 548, y + 24, CA(255,255,255,0x0b));
+        if (sel) selBar(78, 562, y, 22);
+        else {                                                  /* marca da secao + divisoria fina */
+            static const u8 SC[4][3] = { {120,200,255}, {200,140,255}, {120,230,150}, {255,190,110} };
+            const u8 *sk = SC[i <= OP_VOL ? 0 : (i <= OP_CAM ? 1 : (i <= OP_LOAD ? 2 : 3))];
+            rect(80, y + 2, 83, y + 18, CA(sk[0], sk[1], sk[2], 0x90));
+            rect(100, y + 22, 548, y + 23, CA(255, 255, 255, 0x0c));
         }
-        text(108, y + 1, 0.44f, tc, LB[i]);
+        text(112, y + 1, 0.46f, tc, LB[i]);
         switch (i) {
         case OP_SND:  uiToggle(544, y, sndOn, "LIGADO", "DESLIGADO"); break;
         case OP_MUS:  uiToggle(544, y, musOn, "LIGADA", "DESLIGADA"); break;

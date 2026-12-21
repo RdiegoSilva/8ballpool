@@ -5,13 +5,13 @@ Jogo de sinuca 8 ball para PS2 (PS2SDK + gsKit + libpad).
 - Criador: Diego Reis
 - Versão: 3.1.3
 
-## Cartoes do menu: acabamento (novo)
-Cartoes maiores (72x132, espaco de 4 px), com **titulo na mesma fonte em todos** (antes cada um encolhia de um jeito), faixa escura atras do texto, icones maiores, cartoes nao selecionados um pouco mais escuros, **seta dourada** do selecionado apontando para a caixa de informacoes e etiqueta **NOVO** no SINUCA RUN, que ganhou icone novo (leque de 3 cartas com moeda). Fica em `drawMenuCard()` e no `case 7` de `menuIcon()`.
+## Cartoes do menu: acabamento
+Cartoes maiores (72x132, espaco de 4 px), com **titulo na mesma fonte em todos** (antes cada um encolhia de um jeito), faixa escura atras do texto, icones maiores, cartoes nao selecionados um pouco mais escuros, **seta dourada** do selecionado apontando para a caixa de informacoes, que ganhou icone novo (leque de 3 cartas com moeda). Fica em `drawMenuCard()` e no `case 7` de `menuIcon()`.
 
-## Fundo do menu: BAR DE SINUCA A NOITE (novo)
+## Fundo do menu: BAR DE SINUCA A NOITE
 O cenario de fundo (`drawBackdropEx()`, usado no menu e nas sub-telas) deixou de ser a cidade ao por do sol e virou um bar: parede de tabuas escuras com rodameio, guirlandas de lampadas quentes nos cantos, neon rosa **SINUCA** e neon ciano **BAR** (esse pisca de vez em quando), duas lampadas verdes de mesa com cone de luz e o feltro agora **verde escuro**, com luz quente por cima. As funcoes antigas `skyCol()` e `palmTree()` ficaram no codigo sem uso.
 
-## RIVAL QUE APRENDE (novo)
+## RIVAL QUE APRENDE
 O BOT guarda o que voce mais faz e passa a se defender, com provocacao na tela na vez dele. Vale contra o BOT do nivel MEDIO para cima (nao no treino nem no 2 jogadores) e dura enquanto o console estiver ligado (**nao e salvo** no memory card).
 - **Poder favorito**: com 2 usos do mesmo poder ele anota ("O BOT ANOTOU: VOCE ADORA X"); com 4 ele aprende e esse poder passa a **demorar +1 tacada para voltar**
 - **Cacapa favorita**: com 4 bolas encacapadas e metade na mesma cacapa ele nota; com 6 bolas e 40% na mesma ele **blinda** a cacapa (anel vermelho, 15% menor nas suas tacadas)
@@ -63,7 +63,7 @@ Mexe na temporada salva (`liga.sav`); use um slot de salvar antes de testar.
 ## SALVAR / CARREGAR (5 slots)
 Em **OPCOES > SALVAR E CARREGAR**. Cada slot (`mc0:8BALLREIS/slot1.sav` .. `slot5.sav`) guarda uma copia de todo o progresso: loja, perfil, opcoes e liga. Cada slot mostra o numero do salvamento (`SALVO #n`, o mais recente marcado com `(ULTIMO)`), personagem, serie, temporada, moedas e vitorias. Salvar sobre um slot ocupado e carregar pedem confirmacao. Sempre que o jogo grava no memory card aparece um **icone de cartao** no canto superior direito (verde = salvo, vermelho = erro).
 
-## SINUCA RUN: mapa, loja e eventos (novo)
+## SINUCA RUN: mapa, loja e eventos
 A corrida agora e um **mapa de 9 andares x 3 colunas**. Voce escolhe o proximo no entre os ligados ao seu (mesma coluna ou vizinha); no primeiro andar pode ir a qualquer coluna. Ao sair do cartao SINUCA RUN voce ve o mapa, sem partida.
 - **Nos**: **P** partida, **E** elite (a partir do andar 4), **C** chefe (andares 3, 6 e 9; o 9 fecha a corrida), **$** loja, **+** descanso, **?** evento. Sempre ha um caminho com partida em cada andar, e um descanso possivel antes de cada chefe
 - **Dificuldade**: o nivel do BOT sobe com o andar (`(andar*6)/9`); elite e chefe valem um nivel a mais. Perdeu a partida = perde 1 vida e tenta o mesmo no de novo
@@ -74,7 +74,7 @@ A corrida agora e um **mapa de 9 andares x 3 colunas**. Voce escolhe o proximo n
 - **Final**: vencer o chefe do andar 9 completa a corrida: premio de `(vitorias*30 + 200)` moedas do jogo (em dobro com a carta). Perder todas as vidas da `vitorias*30`
 - Fica em `runMapGen()`, `runEnterNode()`, `runOverInput()`, `runDrawMap()` e `drawRunOverlay()`. As telas ficam dentro do estado `S_OVER` (sem estado novo). **Nao foi compilado nem testado no PS2**
 
-## PERSONALIDADE DOS BOTS (novo)
+## PERSONALIDADE DOS BOTS
 Cada personagem, quando joga como adversario do BOT (em qualquer modo), tem um **estilo** que aparece na tela de VS ("ESTILO: ...") e muda o jogo dele:
 - **AGRESSIVO** (Cowboy, Vampiro, Viking, Poseidon): forca +0,15, aceita tacadas mais dificeis e erra um pouco a mira
 - **DEFENSIVO** (Gato, Papai Noel, Coveiro, Construtor): forca -0,12 e so tacadas bem retas
@@ -96,7 +96,7 @@ Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao
 - O canto inferior esquerdo da partida mostra `RUN V<vitorias> VIDAS <n>` (`drawRunHud()`)
 - **Nao foi compilado nem testado no PS2**
 
-## Personagem ILUSIONISTA e Construtor so contra o adversario (novo)
+## Personagem ILUSIONISTA e Construtor so contra o adversario
 **ILUSIONISTA** (lendario): novo personagem na escolha de personagem, com o taco **VARA MAGICA**. Na mira, **O** abre o seletor e passa **TROCA > CARTOLA > CORINGA > fechar** (a recarga e de `AB_COOL` tacadas, igual aos outros personagens, e vale para os tres poderes).
 - **TROCA**: a branca troca de lugar com uma bola **sua** e voce mira de la, na mesma tacada. **QUADRADO** escolhe a bola (comeca na sua bola mais longe da branca) e **X teleporta** (nao atira; depois, X de novo carrega a forca). Mesa aberta: qualquer bola, menos a 8. Nao vale em bola presa (algemas/corneta). Fica em `trocaDo()`, `ilCand()`, `ilNext()`, `ilBest()`
 - **CARTOLA**: uma bola do adversario **some da mesa** (nunca a bola 8) e **volta na jogada dele**, num ponto aleatorio longe das cacapas (minimo 75 px) e das outras bolas. **QUADRADO** troca o alvo. Enquanto some, nao existe para a fisica nem para a falta. Se voce joga de novo, ela continua fora ate a vez do adversario. Fica em `hatCand()`, `hatReturn()` (chamada no fim do `endTurn()`, depois da troca de vez, para a bola voltar no inicio da jogada dele)
@@ -106,7 +106,7 @@ Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao
 
 **CONSTRUTOR**: os blocos (PAREDE e ENTULHO) agora **so batem nas bolas do adversario**. As suas bolas atravessam os blocos, e a branca atravessa so na **sua** vez (na vez do adversario ela bate nos blocos). Com a mesa aberta (ainda sem grupos) os blocos continuam duros para todas as bolas, porque ainda nao se sabe de quem e cada bola. Fica em `blkPass()` no `main.c`
 
-## Visual HD: bordas lisas, sombras suaves e qualidade automatica (novo)
+## Visual HD: bordas lisas, sombras suaves e qualidade automatica
 - **Antisserrilhado (AA1 do GS)**: linhas, contornos de discos e elipses e a **silhueta das bolas** saem lisos, sem degraus. So vale para cores opacas; as translucidas ficam como antes
 - **Sombras e brilhos com degrade radial**: a sombra das bolas, o halo em volta delas e o brilho de verniz usam um disco que some suavemente (antes eram discos empilhados com faixas visiveis)
 - **Atlas fino das bolas**: bolas pequenas na tela (raio menor que 11 px, o caso normal de jogo) usam uma textura com metade do tamanho, filtrada 4x4: os numeros e listras nao tremem mais ao girar e o desenho fica mais leve para a GS. Bolas grandes (loja, 1a pessoa perto) continuam com a textura cheia. Ele so e criado se sobrar VRAM (depois das fontes)
@@ -115,26 +115,26 @@ Corrida de partidas curtas contra BOTs cada vez mais fortes. **Entrada: o cartao
 - Chaves no `main.c` (antes de `line()`): `GFX_AA`, `GFX_SOFT`, `GFX_MIP` (0 = volta ao visual anterior em cada parte)
 - **Nao foi compilado nem testado no PS2**, so conferida a sintaxe no PC (com todas as chaves ligadas e desligadas). Se algo ficar estranho, ponha a chave correspondente em 0
 
-## Nivel LENDARIO (novo)
+## Nivel LENDARIO
 Sexta dificuldade do BOT: sem erro de mira.
 
-Senhas (novo)
+Senhas
 **OPCOES > QUADRADO**: 7777 dinheiro infinito, 2580 libera tudo da LOJA, 1308 libera o taco na aba SECRETO.
 
-Cara ou coroa, lado da saida e 2x2 (novo)
+Cara ou coroa, lado da saida e 2x2
 Antes da partida: cara ou coroa com moeda animada (o 2x2 e escolhido na linha ADVERSARIO), e o vencedor escolhe LADO ou BOLA (o outro fica com a outra). O vencedor do sorteio sai. No torneio nao ha 2x2; no treino nao ha sorteio.
 
-Estatisticas, itens raros e perfil salvo (novo)
+Estatisticas, itens raros e perfil salvo
 - **TRIANGULO** no menu principal: partidas, vitorias, derrotas, maior sequencia, torneios e 8 conquistas (conta o jogador 1; treino nao conta)
 - **QUADRADO** na LOJA: capacete, aureola, capa, coroa e roupa dourada
 - `mc0:8BALLREIS/perfil.sav` guarda o personagem, as opcoes, a camera, os itens raros e as estatisticas; moedas e itens da LOJA continuam em `loja.sav`
 
-## Personalizacao: MEU PERSONAGEM (novo)
+## Personalizacao: MEU PERSONAGEM
 Na escolha de personagem, va em **MEU PERSONAGEM** e aperte **QUADRADO**: pele, cabelo, chapeu, roupa, calca/calcao, sapato, acessorios e cores. No editor, QUADRADO sorteia e X/O confirma.
 - Existe um boneco so (compartilhado entre os jogadores); sem taco nem mesa proprios
 - **Nao foi compilado nem testado no PS2**
 
-## Habilidades e SO TACO PADRAO no BOT, 1v1 e torneio (novo)
+## Habilidades e SO TACO PADRAO no BOT, 1v1 e torneio
 Na **etapa 1 (Partida)** de JOGAR e do TORNEIO aparecem duas regras, iguais nos tres modos:
 - **HABILIDADES** (LIGADAS/DESLIGADAS): agora vale **tambem contra o BOT** (antes so no versus e no torneio). Desligadas, ninguem usa poderes: nem voce nem o BOT (a dificuldade **Mestre** joga como o Profissional, sem tacos nem poderes). O **Modo Treino** continua com tudo liberado
 - **SO TACO PADRAO** (SIM/NAO): com **SIM** todos jogam com o taco **CLASSICO** e o **SELECT** (menu de tacos) fica bloqueado ("SO TACO PADRAO NESTA PARTIDA"); a barra de sangue do Vampiro e os poderes dos tacos de personagem tambem ficam desligados
@@ -142,7 +142,7 @@ Na **etapa 1 (Partida)** de JOGAR e do TORNEIO aparecem duas regras, iguais nos 
 - Fica em `abilSel`/`clsSel` (BOT e versus), `tAbil`/`tClassic` (torneio) e `abilOn`/`onlyClassic` (valores da partida, definidos em `startMatch()`). `curCue()`, `curAb()`, `botMaster()`, `vampOn()` e `openCueMenu()` usam esses dois valores
 - **Nao foi compilado nem testado no PS2**, so conferida a logica e o espaco das linhas na tela de configuracao
 
-## Modo PAR OU IMPAR (novo)
+## Modo PAR OU IMPAR
 Novo modo de jogo em **JOGAR > MODO > PAR OU IMPAR** (e no torneio/versus, como os outros modos). Usa as bolas **2 a 15** (a bola 1 não entra): **pares** (2, 4, 6, 8, 10, 12, 14) contra **ímpares** (3, 5, 7, 9, 11, 13, 15). Os grupos já vêm definidos: o jogador 1 joga com os pares e o jogador 2 com os ímpares. A **bola 8 é uma bola par comum** (não é a bola final) e **não existe bola preta**.
 - **Vence** quem encaçapar todas as bolas do seu grupo primeiro. Encaçapou uma bola sua sem falta, joga de novo
 - **Falta** (tocar primeiro numa bola do adversário ou não tocar em nenhuma): perde a vez e o adversário **tira uma das próprias bolas da mesa** antes de jogar (mesma tela de escolha do modo brasileiro), mas **só pode tirar a própria bola de menor número** (a escolha com as setas some e aparece "SO PODE TIRAR A MENOR BOLA"). Vale **para os dois lados** e **não depende da sirene** (`takeLow` em `takeInit()` no `main.c`). Na **quebra** vale qualquer bola, então não há falta por bola errada
@@ -152,7 +152,7 @@ Novo modo de jogo em **JOGAR > MODO > PAR OU IMPAR** (e no torneio/versus, como 
 - O HUD mostra PARES/IMPARES com as 7 bolas de cada lado, e o cartão do modo ganhou um ícone com duas bolas. Os cartões de modo ficaram um pouco mais estreitos (68 px) para caberem 7
 - **Não foi compilado nem testado no PS2**, só conferida a sintaxe e a lógica no PC. As prévias de mesa dos menus ainda mostram o triângulo de 15 bolas
 
-## Câmera 3D com perspectiva (novo)
+## Câmera 3D com perspectiva
 O jogo todo da mesa passou a ser visto de uma **câmera inclinada (75°)**, em perspectiva: o lado de longe fica menor (80%) e o de perto maior, e a mesa aparece como um trapézio, com a **frente do corpo da mesa** embaixo da moldura.
 - Vale para **tudo que está na mesa**: moldura, feltro, tabelas, caçapas, diamantes, **bolas**, sombras, **taco**, **linha de mira**, marca do pulo e todos os efeitos das habilidades e das mesas especiais (ondas, aros, partículas, cova do Coveiro etc.). O replay e o MODO TREINO usam a mesma câmera
 - **Círculos do plano ficam elípticos** (sombras, caçapas, aros no feltro) e as **bolas continuam esferas redondas**: só a posição e o tamanho seguem a perspectiva. A bola que pula continua subindo na tela
@@ -167,7 +167,7 @@ O jogo todo da mesa passou a ser visto de uma **câmera inclinada (75°)**, em p
 - Chave **`CAM_3D`** (0 = tira a câmera 3D do código, mais leve). Ajustes: `CAM_SIN`/`CAM_COS` (inclinação: 75° por padrão; menos graus = mais deitada), `CAM_Z0` (menor = perspectiva mais forte) e `CAM_SY` (onde a borda de perto da mesa fica na tela)
 - **Não foi testado no PS2**, só conferida a sintaxe e a geometria no PC. Confira o FPS: se cair de 60, ponha `CAM_3D 0` ou `TABLE_3D 0`. Se algo do HUD ficar em cima da mesa, ajuste `CAM_SY`
 
-## Mesas em 3D (novo)
+## Mesas em 3D
 Todas as mesas ganharam **volume**, no jogo e nas prévias dos menus (escolha de mesa, configurar partida, torneio, VS):
 - **Moldura de madeira com bisel**: os 4 lados têm chanfro (cima e esquerda claros, baixo e direita escuros) e o topo tem **degradê de luz** vinda de cima-esquerda. Os veios da madeira ficaram translúcidos para acompanhar o degradê. Por dentro há um segundo chanfro descendo até a borracha, com um fio de brilho de verniz
 - **Corpo da mesa**: aparecem a **lateral da frente** e a **lateral da direita** (escuras, em degradê), então a mesa deixa de parecer um desenho chapado e fica "em pé" sobre a sombra no chão
@@ -178,7 +178,7 @@ Todas as mesas ganharam **volume**, no jogo e nas prévias dos menus (escolha de
 - Vale para **todas as mesas** (Pool Azul, Preta Ouro, Neon e as com efeitos). Os efeitos e detalhes de cada mesa (`tableDeco()`) continuam por cima
 - Fica em `drawTable()`, `drawTablePreview()`, `cushH()`, `cushV()` e `diamond()` no `main.c`. Chave **`TABLE_3D`** (0 = mesa chapada de antes, mais leve). Custa algumas centenas de primitivas por quadro: se o FPS cair de 60 no PS2, ponha `TABLE_3D 0`. Não foi testado no console, só conferida a sintaxe no PC
 
-## Bolas em 3D (novo)
+## Bolas em 3D
 As bolas já eram esferas com textura que giram; agora ganharam **iluminação e acabamento de bola de verdade**:
 - **Luz suave**: o degrade da esfera passa devagar da luz (cima-esquerda) para a sombra, sem corte duro, com a borda um pouco mais escura
 - **Luz refletida do feltro** na parte de baixo, na cor da mesa, então o lado da sombra não fica chapado
@@ -187,12 +187,12 @@ As bolas já eram esferas com textura que giram; agora ganharam **iluminação e
 - Vale para todas as mesas, todas as bolas (inclusive as da loja) e a branca. Nas bolinhas pequenas do HUD só entram as camadas básicas
 - Fica em `drawBallMesh()` e `drawShadow()` no `main.c`. Chave `BALL_3D` (0 = visual anterior, mais leve)
 
-## Tacos em 3D (novo)
+## Tacos em 3D
 Todos os tacos agora são **cilindros sombreados**: em vez de dois tons chapados (lado claro e lado escuro), a largura tem um **degradê suave** com luz vinda de cima-esquerda (como nas bolas e personagens), sombra nas bordas e um **brilho especular** que acompanha o ângulo do taco enquanto você mira. Vale para ponta, virola, cabo, fita, incrustação e borracha de todos os tacos (inclusive os com efeito), e para o taco no menu de tacos
 - Fica em `cueSeg()` no `main.c`. Chaves: `CUE_3D` (0 = taco antigo, mais leve) e `CUE_STR` (faixas do degradê, 4 por padrão; mais = mais liso, gasta mais do PS2)
 - As linhas de brilho fixas do taco antigo só aparecem com `CUE_3D 0`
 
-## Física nas bordas das caçapas (novo)
+## Física nas bordas das caçapas
 As **pontas das tabelas** em volta de cada caçapa agora **colidem com a bola**: quando ela bate na ponta, rebate no ângulo certo (antes atravessava) e toca o som de tabela
 - **Visual no estilo 8 Ball Pool**: a **boca dos cantos abriu um pouco** (ponta da tabela de 13 para 18 px do canto), as pontas são **retas, cortadas na diagonal**, os buracos ficaram **menores** (canto 13,5; meio 14) e o do canto **sem a chapa prateada** (direto na madeira). Desenho e física usam o mesmo valor, então a bola bate exatamente onde a tabela termina
 - Vale para **todas as mesas, com e sem efeitos** (o desenho das caçapas e tabelas é comum a todas). A Pool Azul perdeu as chapas de metal e o aro prateado dos buracos, e a prévia do menu também ficou sem o aro prateado
@@ -200,10 +200,10 @@ As **pontas das tabelas** em volta de cada caçapa agora **colidem com a bola**:
 - Ajustes no `main.c` (perto de `jawHit()`): `PK_TIP` (maior = canto mais aberto), `KN_R` (ponta mais gorda = mais difícil), `KN_E` (quique) e `KN_FT` (atrito de lado). `KN_ON 0` desliga a colisão. O tamanho do buraco é `PR[]`
 - Com o poder **CHAMINE** a colisão das pontas fica desligada. Funções: `knuckleHit()` e `pocketKnuckles()`
 
-## Barra de força nova: medidor em blocos (novo)
+## Barra de força nova: medidor em blocos
 A barra de força (lado esquerdo) foi refeita do zero: não tem mais o taco vertical. Agora é um **medidor de LEDs com 20 blocos** que acendem de baixo para cima: **verde** (tacada leve) > **amarelo** > **laranja** > **vermelho** (força máxima). O bloco do topo acende por partes, então a subida é suave. Uma **linha branca com setinhas** marca a força exata, **tracinhos** mostram 25/50/75%, e o **%** aparece num mostrador embaixo, na cor da zona. O rótulo **FORCA** e a marca **IDEAL** do taco Hack continuam. Fica em `drawPowerBar()` e `pbZone()` no `main.c`.
 
-## Configurar partida / torneio mais organizado (novo)
+## Configurar partida / torneio mais organizado
 - **Etapa 1 (Partida)**: tirei os personagens, o "VS" e o texto "MATA-MATA" que ficavam desenhados por cima do painel (os personagens já aparecem na etapa 2). Agora só sobra uma linha de resumo embaixo do painel
 - Linhas com mais folga, **divisória fina** entre elas e um respiro antes do botão verde
 - **Setas < >** douradas na linha escolhida e apagadas nas outras; o valor fica em destaque
@@ -211,12 +211,12 @@ A barra de força (lado esquerdo) foi refeita do zero: não tem mais o taco vert
 - As prévias da mesa (etapas 3 e 4) subiram um pouco para não encostar na faixa de dica
 - Vale para o versus e para o torneio (os dois usam `drawSetupScreen()`)
 
-## Graficos mais nitidos (novo)
+## Graficos mais nitidos
 - **Bolas** com malha 16x8 (antes 12x6): contorno mais redondo e os numeros nao entortam ao girar
 - **Circulos** (discos, aneis, brilhos) usam mais segmentos: a borda deixa de parecer quadradona
 - Chave **`GFX_HQ`** no `main.c` (antes de `circ()`): 1 = visual novo, 0 = visual leve de antes. Gasta mais do PS2: confira o FPS no medidor do canto da tela e, se cair de 60, ponha 0
 
-## Medidor de desempenho (novo)
+## Medidor de desempenho
 Com `DEBUG_FPS 1`, no canto inferior esquerdo da tela aparece **FPS**, o tempo medio que a **MUSICA** gasta por quadro e o **PICO** (pior quadro) da ultima volta de 60 quadros. Serve para achar a causa do taco lento na primeira partida:
 - FPS abaixo de 60 e MUSICA com varios ms (ou PICO alto): a lentidao vem da musica/USB (`musicUpdate()` no `music.c`)
 - FPS abaixo de 60 e MUSICA perto de 0: a lentidao vem do desenho (mesa pesada como a Pool Azul)
@@ -228,7 +228,7 @@ Antes de **toda partida** aparece a tela de **VERSUS** no estilo do 8 Ball Pool:
 - **X ou START** comeca na hora (depois de uma pausinha); se ninguem apertar, comeca sozinha em 5 segundos (barra no pe da tela)
 - Fica em `vsBegin()` (chamada nos pontos de inicio de partida) e `drawVsScreen()` no `main.c`; o tempo da tela e `VS_LEN`
 
-## Texto legivel + 60 FPS (novo)
+## Texto legivel + 60 FPS
 - **Fonte nova** em todo o jogo: letras nitidas (antisserrilhadas) com **contorno escuro**, no lugar da fonte padrao do gsKit, que ficava borrada. Nos textos pequenos a letra ficou um pouco mais alta (de 0.5 para cima nao muda). Se faltar VRAM, o jogo volta sozinho para a fonte antiga
 - Fica em `initFontTex()`, `textRaw()` e `legH()` no `main.c` (o atlas das letras e o `FNT4`). Minusculas saem em maiusculas
 - **Menus PAUSADO, PLAYER DE MUSICAS e CONTROLES** no visual novo dos outros menus: faixa de titulo, painel, barra de selecao, chaves liga/desliga, barra de volume e rodape com os botoes do controle (o player tem rodape de 2 linhas). Nada estoura mais a caixa: nome de musica comprido e texto de dica se ajustam sozinhos
@@ -238,7 +238,7 @@ Antes de **toda partida** aparece a tela de **VERSUS** no estilo do 8 Ball Pool:
 - **Bolas** com a borda mais escura (da volume, sem desenhar nada a mais) e brilho em 3 camadas; o **feltro** tem um degrade de luz mais suave (14 faixas)
 - **Menos desenho por quadro** (o jogo so segura 60 FPS se o PS2 desenhar cada quadro em menos de 16,6 ms): `discN` agora usa so os segmentos que o olho ve (erro menor que 0,4 px) e discos de 1-2 px viram um quadradinho. A mesa **Pool Azul** (a padrao) usava ~8500 primitivas por quadro e agora usa ~5400 (-36%); no pior caso (Neon) caiu de ~6600 para ~6050. Nada muda no visual: so deixou de gastar triangulos que nao aparecem (ex.: os ~200 botoes do estofado da Pool Azul tinham 14 triangulos cada, com 1-2 px)
 
-## Chapolin: corneta so 1 rodada + rever replay (novo)
+## Chapolin: corneta so 1 rodada + rever replay
 - **CORNETA** paralisa a bola do adversario apenas por **1 rodada**: ela fica parada ate o fim da proxima jogada dele e depois volta ao normal (nao dura mais ate o fim da partida)
 - Na tela **Configurar partida, etapa 1 (Partida)** aparece a linha **VER REPLAY ANTERIOR** — **so quando existe replay** da partida que acabou de terminar. **X** assiste (a ultima bola, em camera lenta, com a bola normal, sem aros de corneta/algemas) e **X ou START** volta as opcoes. A linha some assim que a proxima partida comeca a primeira tacada
 - No replay, a mesa, as cores e os personagens sao os da partida anterior, mesmo que voce tenha mudado as opcoes
@@ -252,7 +252,7 @@ Antes de **toda partida** aparece a tela de **VERSUS** no estilo do 8 Ball Pool:
 - Os retratos dos jogadores ganham **moldura dourada** com pinos nos cantos (quem joga brilha mais)
 - O bloco central vira uma caixa dourada: o placar de vitórias em cima e, embaixo, uma **pilha de moedas com o prêmio** que o jogador ganha se vencer a partida (o mesmo valor que ele recebe no fim)
 
-## Modo Treino (novo)
+## Modo Treino
 No menu inicial, **MODO TREINO** (primeiro cartão, no lugar do antigo Modo História) deixa você jogar **sozinho na mesa**, sem adversário, tempo ou fim de partida.
 - Configura igual ao JOGAR, só que sem adversário/dificuldade/tempo/habilidades do rival: **etapa 1** escolhe o modo de jogo (Bola 8, Brasileira, Mini...), **etapa 2** o seu personagem, **etapa 3** mesa e bolas e **etapa 4** bola branca e guia. Os tacos e poderes do personagem funcionam normalmente
 - A vez **nunca passa**: acertou ou errou, você joga de novo. Não existe falta nem derrota
@@ -261,10 +261,10 @@ No menu inicial, **MODO TREINO** (primeiro cartão, no lugar do antigo Modo Hist
 - O centro do topo mostra **quantas bolas faltam** na mesa. Não dá moedas nem mexe no placar
 - Fica em `training` / `resolveTrain()` no `main.c`
 
-## Replay da tacada inteira (novo)
+## Replay da tacada inteira
 O replay agora mostra a **tacada inteira**, do toque do taco na branca até todas as bolas pararem, e não só o pedaço em volta da última bola que caiu. Perto da caçapa onde a última bola cai continua em câmera lenta. Vale para o replay do menu de pausa, o do fim da partida e o **VER REPLAY ANTERIOR**. A chave `REP_WHOLE` no `main.c` (1 = tacada inteira, 0 = só o trecho em volta da bola, como antes) controla isso. Se a tacada durar mais de 10 s (600 quadros, `REPN`), mostra os últimos 10 s.
 
-## Replay no menu de pausa (novo)
+## Replay no menu de pausa
 - Em **START (pausa)** aparece a opção **REPLAY**: apertando **X** você vê de novo **a última bola que caiu** (câmera lenta perto da caçapa). **X ou START** volta para o jogo
 - O jogo guarda sozinho o replay da última tacada em que alguma bola caiu (`repKeep` no `main.c`); se a tacada seguinte não encaçapar nada, o replay anterior continua valendo. Antes de cair a primeira bola aparece "AINDA NAO CAIU NENHUMA BOLA"
 - A opção **REPLAY das Opções** (SÓ NO FIM / TODA JOGADA / DESLIGADO) foi **removida**: não há mais escolha de modo de replay
@@ -275,7 +275,7 @@ Quando uma tacada termina a partida, o jogo **mostra de novo a última bola que 
 - Cada quadro da tacada é gravado num anel de 600 quadros (10 s) em `repBuf` no `main.c`; os números ficam em `REP_PRE` (quadros antes), `REP_POST` (depois), `REP_SLOW` (velocidade perto da caçapa) e `REPN`
 - Funciona em todos os modos (Bola 8, Sinuca Brasileira, torneio, 2 jogadores). Se ninguém encaçapou nada na última tacada (ex.: tempo esgotado), não há replay
 
-## Visual dos menus (novo)
+## Visual dos menus
 Todos os menus (inicial, Configurar partida, Nome, Opções, Créditos e Chaveamento do torneio) seguem o mesmo padrão:
 - **Faixa de título** dourada no topo, com brilho que corre e enfeites nos lados
 - **Rodapé com os botões** do controle (X, O, START, SELECT, direcional, L1/R1) e o que cada um faz
@@ -355,19 +355,19 @@ No menu inicial, **TORNEIO** abre uma disputa **mata-mata com 8 jogadores**: Qua
 - No torneio não há revanche nem reiniciar partida; o placar do topo mostra a fase (QUARTAS, SEMI ou FINAL)
 - Ganhou a final: tela de **CAMPEÃO** com troféu
 
-## Mira automática no início da jogada (novo)
+## Mira automática no início da jogada
 Quando a sua vez começa (depois da tacada do adversário, da bola na mão ou de tirar uma bola), a mira **já aponta para a bola sua mais perto que tenha caminho livre**. Se houver bola do adversário (ou outra bola) na frente de todas, a mira fica como estava. Você continua podendo girar a mira normalmente. Na **Sinuca Brasileira**, quando a bola mais perto faz par com outra bola sua colada em cima ou embaixo dela (as 2 bolas da cabeceira), a mira já começa **reta no meio das duas**.
 
-## Sorteio (novo)
+## Sorteio
 - Na linha **MESA** a última opção é **ALEATORIA**: a mesa é sorteada ao iniciar a partida
 - Nas linhas de **personagem** (SEU PERSONAGEM / PERSONAGEM DO BOT / JOGADOR 1 e 2) a última opção é **ALEATORIO**: os personagens são sorteados (sempre diferentes entre si). **MESA DO PERSONAGEM = SIM** tem prioridade sobre a mesa aleatória
 
 ## Modos de jogo
 - **Bola 8**: as regras de sempre (lisas x listradas, bola 8 por último)
-- **Bola 8 Mini** (novo): partida rápida com só 3 lisas, 3 listradas e a bola 8 num triângulo pequeno; as regras são as da Bola 8
-- **Corrida de 3** (novo): quem encaçapar **3 bolas** (sem falta) primeiro vence; mesa aberta, sem lisas/listradas; o placar aparece no painel de cada jogador. Encaçapar a 8 é derrota
-- **Bola 8 Duelo** (novo): só 2 lisas, 2 listradas e a bola 8; regras da Bola 8
-- **Morte Súbita** (novo): quem encaçapar **primeiro** uma bola (qualquer uma, menos a 8) **sem fazer falta** vence na hora. Falta dá bola na mão; encaçapar a 8 é derrota
+- **Bola 8 Mini**: partida rápida com só 3 lisas, 3 listradas e a bola 8 num triângulo pequeno; as regras são as da Bola 8
+- **Corrida de 3**: quem encaçapar **3 bolas** (sem falta) primeiro vence; mesa aberta, sem lisas/listradas; o placar aparece no painel de cada jogador. Encaçapar a 8 é derrota
+- **Bola 8 Duelo**: só 2 lisas, 2 listradas e a bola 8; regras da Bola 8
+- **Morte Súbita**: quem encaçapar **primeiro** uma bola (qualquer uma, menos a 8) **sem fazer falta** vence na hora. Falta dá bola na mão; encaçapar a 8 é derrota
 - **Sinuca Brasileira**: a branca começa no meio da mesa e cada jogador tem 4 bolas lisas (sem número) da cor escolhida, como numa mesa de verdade: 2 bolas juntas no centro da cabeceira de cada jogador e 1 bola em cada tabela comprida
   - Vence quem encaçapar as 4 bolas da sua cor primeiro
   - Encaçapou uma bola sua sem errar? Joga de novo
@@ -533,7 +533,7 @@ A **linha guia** continua podendo ser trocada a qualquer momento: aperte **START
 Continuar, **REPLAY**, **Som**, **Música** (liga/desliga), **Volume da música**, **Cor da linha guia**, **Player de músicas**, **Efeitos** (animações das mesas e brilho da mira), **Dicas na tela** (barra de teclas e dicas da mira), Controles e dicas (agora com rola/puxa e pulo), Reiniciar partida e Menu principal.
 Obs.: a opção **Som** liga/desliga os efeitos sonoros (veja abaixo); a opção **Música** e o **Volume** só afetam as músicas.
 
-## Efeitos sonoros (novo)
+## Efeitos sonoros
 Os sons são **gerados pelo próprio jogo** (não precisa de nenhum arquivo): tacada, bola contra bola, tabela, caçapa, falta, giz, habilidade, sons de menu (mover, confirmar, voltar) e jingles de **vitória** e **derrota**. A força do som depende da velocidade da bola. Eles são misturados com a música por um mixer em `music.c` e a opção **Som** liga/desliga todos. O volume da música não altera o volume dos efeitos.
 
 ## Música durante a partida
@@ -627,7 +627,7 @@ Quando você joga com o **taco VAMPIRO** (com HABILIDADES ligadas), aparece uma 
 
 O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçapa mais próxima, a bola alvo agora **curva aos poucos** para a caçapa que ela já está mirando (até ~57°), sem ganhar velocidade extra.
 
-## Rodape com icones (novo)
+## Rodape com icones
 - O medidor de **FPS / MUSICA / PICO** foi desligado (`DEBUG_FPS 0` no `main.c`), entao nao aparece mais por cima do rodape. Para voltar a ver, ponha `DEBUG_FPS 1`
 - Os botoes do rodape agora sao icones desenhados (funcao `uiKey()`): **X** (cruz), **O** (anel), **triangulo** e **quadrado** vazados, **START** com simbolo de play, **SELECT** com tracinhos, **direcional** em cruz (destaca cima/baixo ou esquerda/direita) e **L1/R1** como dois gatilhos
 
@@ -654,3 +654,9 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 - **Todos os personagens de corpo inteiro** ganharam mais detalhe nos braços: brilho na manga, dobra do cotovelo, punho/barra da manga, dedos e brilho na mão.
 - Chave `CHAR_DETAIL` (padrão `1`) no `main.c`: ponha `0` para voltar ao visual mais leve se o FPS cair no PS2.
 - Não foi compilado nem testado no PS2.
+
+## Seletor de personagem e opcoes: acabamento
+- Cada carta do seletor agora mostra o **nome do personagem** numa faixa na base, linha e brilho na cor da raridade (quanto mais raro, maior o brilho).
+- Letreiro de informacao com degrade e setas; pedestal com faiscas na cor do jogador.
+- Opcoes: marca de cor por secao e divisorias finas entre as linhas.
+- A etiqueta **NOVO** dos modos (SINUCA RUN e LIGA DOS 21) foi removida.
