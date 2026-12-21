@@ -6585,9 +6585,14 @@ static void drawTable(void)
     tableDeco(0, T);
 
     /* feltro com leve brilho no centro (luz de cima) */
-    rect(TX0, TY0, TX1, TY1, shade(T->felt, 1.0f, 0));
-    for (k = 1; k < 15; k++)
-        rect(TX0 + k*11, TY0 + k*7, TX1 - k*11, TY1 - k*7, shade(T->felt, 1.0f, (k * 3) / 2));
+    {   /* 4 quadrantes em degrade: claro no meio (lustre) e escuro nos cantos */
+        float mx = (TX0 + TX1) * 0.5f, my = (TY0 + TY1) * 0.5f;
+        u64 ce = shade(T->felt, 1.16f, 18), ed = shade(T->felt, 1.0f, 4), co = shade(T->felt, 0.74f, 0);
+        gradQ(TX0, TY0, mx, my, co, ed, ed, ce);
+        gradQ(mx, TY0, TX1, my, ed, co, ce, ed);
+        gradQ(TX0, my, mx, TY1, ed, ce, co, ed);
+        gradQ(mx, my, TX1, TY1, ce, ed, ed, co);
+    }
     for (k = 0; k < 6; k++) {                           /* sombra do feltro junto das tabelas (profundidade) */
         int a = 0x24 - k * 4;
         float d = k * 3.0f;
@@ -7251,6 +7256,8 @@ static void hbox(float x1, float y1, float x2, float y2, u64 border, u64 fill)
 {
     float c = 4.0f;
     int k;
+    int fr = (int)(fill & 0xff), fg = (int)((fill >> 8) & 0xff), fb = (int)((fill >> 16) & 0xff);
+    if (fr < 60 && fg < 80 && fb > fr) fill = CA(34, 26, 82, (int)((fill >> 24) & 0xff));
     cham(x1 - 1.0f, y1 - 1.0f, x2 + 3.0f, y2 + 3.0f, c + 1.0f, GS_SETREG_RGBAQ(0, 0, 0, 0x14, 0x00));
     cham(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, c + 1.5f, border);
     cham(x1, y1, x2, y2, c, fill);
@@ -7397,10 +7404,10 @@ static void hudText(float x, float y, float sc, u64 c, const char *t, float maxw
 /* painel de vidro escuro: borda de aco, degrade azul-marinho (mais claro em cima) e filete de luz no topo */
 static void hudGlass(float x1, float y1, float x2, float y2, int lit)
 {
-    cham(x1 - 1.0f, y1 - 1.0f, x2 + 1.0f, y2 + 1.0f, 5.0f, lit ? COL(120, 150, 205) : COL(62, 82, 124));
-    cham(x1, y1, x2, y2, 4.0f, COL(10, 16, 34));
-    gradV(x1 + 3.0f, y1 + 1.0f, x2 - 3.0f, y2 - 1.0f, lit ? COL(30, 48, 88) : COL(24, 38, 72), COL(8, 13, 30));
-    rect(x1 + 5.0f, y1 + 1.0f, x2 - 5.0f, y1 + 2.0f, CA(170, 200, 255, lit ? 0x40 : 0x24));
+    cham(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, 5.0f, lit ? COL(255, 214, 40) : COL(150, 116, 44));
+    cham(x1, y1, x2, y2, 4.0f, COL(26, 20, 66));
+    gradV(x1 + 3.0f, y1 + 1.0f, x2 - 3.0f, y2 - 1.0f, lit ? COL(78, 62, 156) : COL(54, 44, 112), COL(24, 18, 60));
+    rect(x1 + 5.0f, y1 + 1.0f, x2 - 5.0f, y1 + 2.0f, CA(255, 236, 160, lit ? 0x50 : 0x28));
 }
 
 /* setinha dourada da borda de dentro (aponta para o placar) */
