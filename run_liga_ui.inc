@@ -672,7 +672,7 @@ static void rarRGB(int r, int *R3, int *G3, int *B3)                /* mesma cor
 #endif
 static void csTile(int slot, float x, float y)
 {
-    const float w = 62.0f, h = 50.0f;
+    const float w = 70.0f, h = 54.0f;
     int i, ch = csChooser(), isCur = (slot == csPos && csStage < csN()), own = -1, col;
     float pu = 0.5f + 0.5f * sinf(menuT * 0.2f);
     u64 bc;
@@ -696,13 +696,13 @@ static void csTile(int slot, float x, float y)
     rect(x + 4, y + 1, x + w - 4, y + 3, CA(255, 255, 255, 0x22));                           /* brilho no topo */
     if (slot < NCHARS) {
         gradV(x + 2.0f, y + 2.0f, x + w - 2.0f, y + h * 0.62f, CA(rr / 2 + 10, rg / 2 + 10, rb / 2 + 16, 0x3c), CA(rr / 2, rg / 2, rb / 2, 0x00));   /* luz de estudio vinda de cima */
-        discN(x + w * 0.5f, y + 20.0f, 24.0f, CA(rr, rg, rb, 0x14), 16);                     /* aura em 2 camadas atras do rosto */
-        discN(x + w * 0.5f, y + 20.0f, 16.0f, CA(rr, rg, rb, 0x22), 16);
+        discN(x + w * 0.5f, y + 21.0f, 26.0f, CA(rr, rg, rb, 0x18), 18);                     /* aura em 2 camadas atras do rosto */
+        discN(x + w * 0.5f, y + 21.0f, 18.0f, CA(rr, rg, rb, 0x24), 16);
         bustYMax = 29.0f; charOln = (CS_OUTLINE_ALL || isCur || col >= 0);                  /* carta: mostra mais do corpo (ombros e bracos); contorno escuro so na carta em foco/escolhida */
-        drawChar(csOrd[slot], x + w * 0.5f, y + 20.5f, 0.44f, isCur ? 1 : 0, menuT, 0);
+        drawChar(csOrd[slot], x + w * 0.5f, y + 22.5f, 0.49f, isCur ? 1 : 0, menuT, 0);
         bustYMax = 25.0f; charOln = 0;
-        rect(x + 3.0f, y + h - 15.0f, x + w - 3.0f, y + h - 3.0f, CA(5, 8, 20, 0xb8));             /* faixa de nome legivel */
-        textFit(x + 4.0f, y + h - 13.0f, 0.22f, isCur ? COL(255,245,170) : COL(238,242,255), CHAR_NAME[csOrd[slot]], w - 8.0f);
+        rect(x + 3.0f, y + h - 16.0f, x + w - 3.0f, y + h - 3.0f, CA(5, 8, 20, 0xc8));             /* faixa de nome legivel */
+        textFit(x + 4.0f, y + h - 14.0f, 0.235f, isCur ? COL(255,245,170) : COL(238,242,255), CHAR_NAME[csOrd[slot]], w - 8.0f);
         rect(x + 6.0f, y + h - 2.5f, x + w - 6.0f, y + h - 1.0f, rarCol(CHAR_RAR[csOrd[slot]]));      /* faixa da raridade */
         if (isCur) {
             cham(x + w - 15.0f, y + 3.0f, x + w - 3.0f, y + 15.0f, 3.0f, COL(255,215,60));
@@ -710,7 +710,7 @@ static void csTile(int slot, float x, float y)
         }
     } else if (slot == CS_RND) {
         text(x + w * 0.5f - tw(0.9f, "?") * 0.5f, y + 6.0f, 0.9f, COL(255,230,120), "?");
-        text(x + w * 0.5f - tw(0.22f, "ALEATORIO") * 0.5f, y + h - 12.0f, 0.22f, COL(215,220,232), "ALEATORIO");
+        text(x + w * 0.5f - tw(0.235f, "ALEATORIO") * 0.5f, y + h - 14.0f, 0.235f, COL(215,220,232), "ALEATORIO");
     } else {
         text(x + w * 0.5f - tw(0.9f, "?") * 0.5f, y + 6.0f, 0.9f, COL(60,56,86), "?");
     }
@@ -749,8 +749,8 @@ static void csPed(int pl, float px)                               /* pedestal: o
     charOln = 1; drawChar(ci, px, 306.0f + bob, 0.74f, on ? 1 : 0, menuT, 1); charOln = 0;
     {                                                            /* placa do jogador */
         float pw = tw(0.3f, who) + 22.0f;
-        hbox(px - pw * 0.5f, 264.0f, px + pw * 0.5f, 280.0f, on ? CA(CSC[pl][0], CSC[pl][1], CSC[pl][2], 0xa0) : CA(70, 78, 96, 0x60), CA(8, 12, 22, 0x78));
-        text(px - tw(0.3f, who) * 0.5f, 267.0f, 0.3f, ac, who);
+        hbox(px - pw * 0.5f, 282.0f, px + pw * 0.5f, 298.0f, on ? CA(CSC[pl][0], CSC[pl][1], CSC[pl][2], 0xa0) : CA(70, 78, 96, 0x60), CA(8, 12, 22, 0x78));
+        text(px - tw(0.3f, who) * 0.5f, 285.0f, 0.3f, ac, who);
     }
     text(px - tw(0.34f, nm) * 0.5f + 1.5f, 400.0f, 0.34f, CA(0, 0, 0, 0x70), nm);
     text(px - tw(0.34f, nm) * 0.5f, 399.0f, 0.34f, on ? COL(255,240,150) : COL(175,185,195), nm);
@@ -793,7 +793,7 @@ static void edDraw(void)
         text(56, y, 0.32f, c, LB[i]);
         textFit(230, y, 0.32f, c, buf, 165.0f);
     }
-    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.25f, 0, menuT, 1); charOln = 0;
+    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.38f, 0, menuT, 1); charOln = 0;
     textFit(56, 366, 0.30f, COL(150,225,170), "DIRECIONAL: MUDAR   QUADRADO: SORTEAR   X / O: PRONTO", 520.0f);
 }
 
@@ -825,7 +825,7 @@ static void rareDraw(void)
         textFit(260, 128.0f + i * 40.0f, 0.3f, c, buf, 135.0f);
     }
     meu[slot] = RARE[rareSel].val;                              /* previa */
-    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.25f, 0, menuT, 1); charOln = 0;
+    charOln = 1; drawChar(CH_MEU, 500.0f, 175.0f, 1.38f, 0, menuT, 1); charOln = 0;
     meu[slot] = old;
     textFit(56, 366, 0.30f, COL(150,225,170), "X: COMPRAR / USAR / TIRAR   O: VOLTAR", 520.0f);
 }
@@ -855,34 +855,37 @@ static void statsDraw(void)
 
 static void drawCharSelect(void)
 {
-    const float tw0 = 62.0f, th0 = 50.0f, gx = 12.0f, gy = 8.0f;
-    float x0 = 320.0f - (CS_COLS * tw0 + (CS_COLS - 1) * gx) * 0.5f, y0 = 68.0f;
-    char buf[96];
+    const float tw0 = 70.0f, th0 = 54.0f, gx = 8.0f, gy = 7.0f;
+    float x0 = 320.0f - (CS_COLS * tw0 + (CS_COLS - 1) * gx) * 0.5f, y0 = 64.0f;
+    char buf[112];
     int i, ch = csChooser();
     csEnsure();
     if (csEd) { edDraw(); return; }
+    /* cabecalho com etapa e instrucoes */
+    rect(0, 0, 640, 32, CA(5, 8, 24, 0x78));
+    rect(0, 30, 640, 32, CA(255, 205, 60, 0x70));
+    text(24, 8, 0.34f, COL(255,220,105), "ESCOLHA SEU PERSONAGEM");
+    textFit(355, 9, 0.27f, COL(175,195,220), "DIRECIONAL: NAVEGAR   X: CONFIRMAR   QUADRADO: EDITAR", 260.0f);
     for (i = 0; i < CS_COLS * CS_ROWS; i++)
         csTile(i, x0 + (i % CS_COLS) * (tw0 + gx), y0 + (i / CS_COLS) * (th0 + gy));
-    /* faixa de informacao (estilo letreiro) */
-    rect(0, 240, 640, 266, CA(5, 8, 24, 0x88));
-    gradV(12, 244, 628, 262, CA(74, 34, 130, 0x50), CA(20, 30, 62, 0x30));
-    rect(0, 240, 640, 242, CA(255, 205, 60, 0x80));
-    rect(0, 264, 640, 266, CA(255, 205, 60, 0x70));
-    rect(12, 247, 628, 248, CA(255,255,255,0x12));
+    /* painel informativo independente da grade */
+    rect(0, 250, 640, 278, CA(5, 8, 24, 0x90));
+    gradV(12, 253, 628, 275, CA(74, 34, 130, 0x58), CA(20, 30, 62, 0x38));
+    rect(0, 250, 640, 252, CA(255, 205, 60, 0x80));
+    rect(0, 276, 640, 278, CA(255, 205, 60, 0x60));
     if (csStage >= csN()) {
-        if ((menuT / 25) & 1) textC(248, 0.34f, COL(120,255,150), "PRONTO! X OU START: PROXIMA ETAPA   O: VOLTAR");
-        else                  textC(248, 0.34f, COL(255,240,150), "TODOS OS JOGADORES ESTAO PRONTOS");
+        if ((menuT / 25) & 1) textC(258, 0.34f, COL(120,255,150), "PRONTO! X OU START: PROXIMA ETAPA   O: VOLTAR");
+        else                  textC(258, 0.34f, COL(255,240,150), "TODOS OS JOGADORES ESTAO PRONTOS");
     } else {
         int sl = csPos, id;
-        csOrdInit();
-        id = sl < NCHARS ? csOrd[sl] : 0;
-        if (sl == CS_RND)        sprintf(buf, "J%d: ALEATORIO - SORTEIA UM PERSONAGEM NA HORA DE JOGAR", ch + 1);
-        else if (sl > CS_RND)    sprintf(buf, "EM BREVE");
-        else if (csTaken(ch, sl)) sprintf(buf, "%s ESTA EM USO PELO JOGADOR %d", CHAR_NAME[id], csOwner(ch, sl) + 1);
-        else if (id == CH_MEU) sprintf(buf, "MEU PERSONAGEM - APERTE QUADRADO PARA PERSONALIZAR");
-        else sprintf(buf, "%s - %s - TACO: %s - MESA: %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]],
+        csOrdInit(); id = sl < NCHARS ? csOrd[sl] : 0;
+        if (sl == CS_RND) sprintf(buf, "J%d: ALEATORIO - SORTEIO AUTOMATICO AO INICIAR", ch + 1);
+        else if (sl > CS_RND) sprintf(buf, "EM BREVE");
+        else if (csTaken(ch, sl)) sprintf(buf, "%s - EM USO PELO JOGADOR %d", CHAR_NAME[id], csOwner(ch, sl) + 1);
+        else if (id == CH_MEU) sprintf(buf, "MEU PERSONAGEM - QUADRADO PARA PERSONALIZAR APARÊNCIA");
+        else sprintf(buf, "%s  |  %s  |  TACO: %s  |  MESA: %s", CHAR_NAME[id], RAR_NAME[CHAR_RAR[id]],
                      CHAR_CUE[id] >= 0 ? CUES[CHAR_CUE[id]].name : "PADRAO", CHAR_TAB[id] >= 0 ? TABLES[CHAR_TAB[id]].name : "LIVRE");
-        textFit(320.0f - 300.0f, 248.0f, 0.32f, (sl < CS_RND && !csTaken(ch, sl)) ? rarCol(CHAR_RAR[id]) : COL(255,150,130), buf, 600.0f);
+        textFit(22.0f, 258.0f, 0.30f, (sl < CS_RND && !csTaken(ch, sl)) ? rarCol(CHAR_RAR[id]) : COL(255,150,130), buf, 596.0f);
     }
     if (SOLO) csPed(0, 320.0f);
     else {
