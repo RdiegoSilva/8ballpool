@@ -58,12 +58,12 @@ static void drawModeCards(float y, int foc)
         u64 bc = hot ? COL(255, 215, 60) : (on ? COL(90, 200, 120) : COL(60, 70, 88));
         u64 fc = hot ? COL(128, 84, 12) : (on ? COL(22, 76, 48) : COL(30, 26, 60));
         u64 tc = hot ? COL(255, 240, 150) : (on ? COL(170, 235, 190) : COL(140, 150, 170));
-        cham(x - 1.5f, t - 1.5f, x + cw + 1.5f, b + 1.5f, 6.0f, bc);
-        cham(x, t, x + cw, b, 5.0f, fc);
-        rect(x + 5, t, x + cw - 5, t + 7, CA(255, 255, 255, hot ? 0x22 : 0x12));
-        mcIcon(m, x + cw * 0.5f, t + 12.0f);
-        text(x + cw * 0.5f - tw(0.25f, L1[m]) * 0.5f, t + 24.0f, 0.25f, tc, L1[m]);
-        text(x + cw * 0.5f - tw(0.25f, L2[m]) * 0.5f, t + 34.0f, 0.25f, tc, L2[m]);
+        slant(x - 1.5f, t - 1.5f, x + cw + 1.5f, b + 1.5f, 6.0f, bc);
+        slantG(x, t, x + cw, b, 6.0f, fc, COL(10, 12, 28));
+        slantSeg(x, x + cw, t, b - t, 6.0f, 0.0f, 0.2f, CA(255, 255, 255, hot ? 0x22 : 0x12));
+        mcIcon(m, x + cw * 0.5f + 3.0f, t + 12.0f);
+        text(x + cw * 0.5f + 3.0f - tw(0.25f, L1[m]) * 0.5f, t + 24.0f, 0.25f, tc, L1[m]);
+        text(x + cw * 0.5f + 3.0f - tw(0.25f, L2[m]) * 0.5f, t + 34.0f, 0.25f, tc, L2[m]);
     }
 }
 
@@ -92,9 +92,9 @@ static void drawSetupScreen(void)
         int cur = (i == setStep), done = (i < setStep);
         char lb[24], nb[4];
         u64 dc = cur ? COL(255,215,60) : (done ? COL(90,200,120) : COL(60,70,88));
-        cham(x1 - 1.5f, 38.5f, x2 + 1.5f, 59.5f, 6.0f, dc);                                 /* pilula da etapa */
-        cham(x1, 40, x2, 58, 5.0f, cur ? COL(128,84,12) : (done ? COL(22,76,48) : COL(30,26,60)));
-        rect(x1 + 5, 40, x2 - 5, 47, CA(255, 255, 255, 0x14));
+        slant(x1 - 1.5f, 38.5f, x2 + 1.5f, 59.5f, 8.0f, dc);                                /* pilula da etapa (inclinada) */
+        slantG(x1, 40, x2, 58, 8.0f, cur ? COL(170,70,20) : (done ? COL(26,96,56) : COL(34,38,66)), cur ? COL(110,30,24) : (done ? COL(14,52,34) : COL(14,16,34)));
+        slantSeg(x1, x2, 40, 18, 8.0f, 0.0f, 0.4f, CA(255, 255, 255, 0x14));
         if (i > 0) rect(x1 - 8, 49, x1 - 1.5f, 50, done || cur ? COL(90,200,120) : COL(60,70,88));
         discN(x1 + 11, 49, 7.5f, dc, 12);
         sprintf(nb, "%d", i + 1);
@@ -458,14 +458,14 @@ static void optInput(u32 pr)
 /* linha de selecao animada (faixa dourada + seta) */
 static void selBar(float x1, float x2, float y, float h)
 {
-    float bob = 4.0f * sinf(menuT * 0.2f);
-    int pul = 0x10 + (int)(0x0c * (1.0f + sinf(menuT * 0.12f)));
-    cham(x1 - 1.5f, y - 7.5f, x2 + 1.5f, y + h + 1.5f, 5.0f, CA(255, 215, 60, 0xa0));           /* contorno dourado */
-    cham(x1, y - 6, x2, y + h, 4.0f, COL(70, 38, 140));                                         /* corpo roxo */
-    rect(x1 + 4, y - 6, x2 - 4, y - 6 + (h + 6) * 0.45f, CA(255, 255, 255, 0x18));              /* brilho de vidro */
-    cham(x1, y - 6, x2, y + h, 4.0f, CA(255, 215, 60, pul));                                    /* pulso */
-    rect(x1, y - 2, x1 + 3, y + h - 2, COL(255,230,60));
-    tri(x1 + 10 + bob, y + 1, x1 + 10 + bob, y + 15, x1 + 23 + bob, y + 8, COL(255,230,60));
+    float bob = 3.0f * sinf(menuT * 0.2f), sk = 7.0f, top = y - 6.0f, bot = y + h, mid = (top + bot) * 0.5f;
+    int pul = 0x0c + (int)(0x0c * (1.0f + sinf(menuT * 0.12f)));
+    quad(x1 + sk, top - 2, x2, top - 2, x2 - sk, bot + 2, x1 - 1, bot + 2, CA(255, 205, 60, 0xa0));           /* contorno dourado */
+    slantG(x1, top, x2 - sk, bot, sk, COL(190, 50, 38), COL(104, 20, 36));                                      /* corpo vermelho */
+    slantSeg(x1, x2 - sk, top, bot - top, sk, 0.0f, 0.45f, CA(255, 255, 255, 0x1a));                            /* brilho de vidro */
+    slant(x1, top, x2 - sk, bot, sk, CA(255, 215, 60, pul));                                                    /* pulso */
+    slantSeg(x1, x1 + 5, top, bot - top, sk, 0.0f, 1.0f, COL(255, 230, 60));                                    /* barra da esquerda */
+    tri(x1 + 10 + bob, mid - 7, x1 + 10 + bob, mid + 7, x1 + 23 + bob, mid, COL(255, 230, 60));
 }
 
 static void drawOptionsScreen(void)

@@ -655,8 +655,12 @@ O puxão ficou mais suave: em vez de um ímã que arrastava a bola para a caçap
 - Chave `CHAR_DETAIL` (padrão `1`) no `main.c`: ponha `0` para voltar ao visual mais leve se o FPS cair no PS2.
 - Não foi compilado nem testado no PS2.
 
-## Seletor de personagem e opcoes: acabamento
-- Cada carta do seletor agora mostra o **nome do personagem** numa faixa na base, linha e brilho na cor da raridade (quanto mais raro, maior o brilho).
-- Letreiro de informacao com degrade e setas; pedestal com faiscas na cor do jogador.
-- Opcoes: marca de cor por secao e divisorias finas entre as linhas.
-- A etiqueta **NOVO** dos modos (SINUCA RUN e LIGA DOS 21) foi removida.
+## Visual novo: estilo jogo de luta (3.2)
+Todas as telas de menu foram redesenhadas. A jogabilidade nao mudou.
+- **Formas inclinadas** (`slant()`, `slantSeg()`, `slantG()`): paineis, botoes, cartoes e barras agora sao paralelogramos com degrade.
+- **Fundo ARENA** (`drawBackdropEx()`): palco escuro com fachos vermelho e azul, listras diagonais, piso com grade em perspectiva e faiscas. O bar de sinuca saiu.
+- **Titulo**: banner vermelho inclinado com chevrons. **Rodape** e **barra de selecao** (`selBar()`) em vermelho com contorno dourado. **Paineis** (`panel()`) de aco escuro com filetes laranja e azul. Valem para opcoes, loja, liga, torneio e todo o resto.
+- **Menu principal**: cartoes inclinados, o selecionado maior, com aura e brilho que corre; faixa vermelha atras do logo.
+- **Configurar partida**: etapas e cartoes de modo inclinados.
+- **Seletor de personagem**: dois paineis altos (JOGADOR 1 a esquerda, RIVAL/JOGADOR 2 a direita) com o personagem grande, placa de nome e situacao; grade 7x3 de retratos no centro; **ficha** do personagem sob o cursor com nome, raridade, taco, mesa e 4 barras (forca, efeito, mira, controle). No 2x2 cada lado mostra o jogador e o parceiro.
+- A etiqueta **NOVO** dos modos foi removida.

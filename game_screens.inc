@@ -19,9 +19,9 @@ static void drawMenuTop(void)                                        /* barra do
     char tb[40];
     const char *mn;
     float ax1 = 9.0f, ay1 = 3.0f, ax2 = 49.0f, ay2 = 43.0f, acx = (ax1 + ax2) * 0.5f;
-    rect(0, 0, 640, 46, CA(14, 8, 32, 0x74));
+    gradV(0, 0, 640, 46, CA(8, 10, 24, 0x90), CA(26, 14, 44, 0x90));
     rect(0, 0, 640, 2, CA(255, 255, 255, 0x12));
-    rect(0, 46, 640, 48, CA(255, 205, 60, 0x80));
+    rect(0, 46, 640, 48, CA(255, 140, 30, 0x90));
     rect(236, 5, 237, 41, CA(255, 205, 60, 0x40));
     rect(424, 5, 425, 41, CA(255, 205, 60, 0x40));
     /* jogador */
@@ -55,38 +55,36 @@ static void drawMenuCard(int it, float x, float y, float w, float h, int sel)
         {150, 84, 226, 84, 44, 160},                   /* 2 torneio: roxo */
         {40, 196, 196, 18, 120, 134},                  /* 3 player: azul-petroleo */
         {255, 176, 40, 222, 108, 12},                  /* 4 loja: laranja */
-        {112, 126, 150, 62, 72, 94},
+        {112, 126, 150, 62, 72, 94},                   /* 5 opcoes: cinza-azulado */
         {240, 90, 160, 168, 36, 100},                  /* 6 personagem: rosa */
         {236, 70, 80, 142, 26, 64},                    /* 7 SINUCA RUN: vermelho carmim */
-        {250, 205, 40, 30, 130, 60} };                 /* 8 LIGA: amarelo e verde (Brasil) */                 /* 5 opcoes: cinza-azulado */
+        {250, 205, 40, 30, 130, 60} };                 /* 8 LIGA: amarelo e verde */
     static const char *L1[9] = { "MODO", "JOGAR", "JOGAR", "PLAYER", "LOJA", "OPCOES", "CRIAR", "SINUCA", "LIGA" };
     static const char *L2[9] = { "TREINO", "PARTIDA", "TORNEIO", "DE MUSICAS", "DE ITENS", "E CREDITOS", "PERSONAGEM", "RUN", "DOS 21" };
     const unsigned char *c = CARD_C[it];
+    const float sk = 10.0f;
     float pul = 0.5f + 0.5f * sinf(menuT * 0.12f), cx = x + w * 0.5f, y1;
-    int k, nb = 6;
-    if (sel) rect(x - 6, y - 6, x + w + 6, y + h + 6, CA(255, 225, 90, 0x16 + (int)(0x14 * pul)));
-    rect(x + 3, y + 5, x + w + 3, y + h + 6, CA(0, 0, 0, 0x38));                                 /* sombra */
-    cham(x - 2, y - 2, x + w + 2, y + h + 2, 6.0f, sel ? COL(255, 236, 120) : COL(14, 12, 30));   /* borda */
-    cham(x, y, x + w, y + h, 5.0f, COL(c[3] * 6 / 10, c[4] * 6 / 10, c[5] * 6 / 10));            /* aro escuro */
-    for (k = 0; k < nb; k++) {                                                                   /* degrade do cartao */
-        float u = k / (nb - 1.0f), ya = y + 3 + (h - 6) * k / nb, yb = y + 3 + (h - 6) * (k + 1) / nb + 1.0f;
-        if (yb > y + h - 3) yb = y + h - 3;
-        rect(x + 3, ya, x + w - 3, yb, COL(c[0] + (int)((c[3] - c[0]) * u), c[1] + (int)((c[4] - c[1]) * u), c[2] + (int)((c[5] - c[2]) * u)));
-    }
-    rect(x + 3, y + 3, x + w - 3, y + 3 + h * 0.22f, CA(255, 255, 255, 0x16));                   /* brilho no topo */
-    frameR(x + 7, y + 7, x + w - 7, y + h - 7, 1.0f, CA(255, 255, 255, 0x30));                   /* moldura interna */
-    if (it == 6) {                                                                              /* icone: bonequinho */
-        discN(cx, y + h * 0.24f, sel ? 11.0f : 10.0f, COL(255, 214, 70), 16);
-        cham(cx - 15.0f, y + h * 0.35f, cx + 15.0f, y + h * 0.50f, 7.0f, COL(255, 214, 70));
-    } else menuIcon(it, cx, y + h * 0.32f, sel ? 1.5f : 1.3f, 1);
+    if (sel) slant(x - 9, y - 9, x + w + 9, y + h + 9, sk, CA(255, 200, 60, 0x14 + (int)(0x14 * pul)));          /* aura do selecionado */
+    slant(x + 3, y + 5, x + w + 3, y + h + 6, sk, CA(0, 0, 0, 0x38));                                           /* sombra */
+    slant(x - 1.5f, y - 1.5f, x + w + 1.5f, y + h + 1.5f, sk, sel ? COL(255, 225, 90) : COL(c[3] / 2 + 24, c[4] / 2 + 24, c[5] / 2 + 34));   /* contorno */
+    slantG(x, y, x + w, y + h, sk, COL(c[0], c[1], c[2]), COL(c[3], c[4], c[5]));                              /* corpo */
+    slantSeg(x, x + w, y, h, sk, 0.0f, 0.22f, CA(255, 255, 255, sel ? 0x28 : 0x18));                           /* brilho no topo */
+    if (it == 6) {                                                                                               /* icone: bonequinho */
+        float ix = cx + sk * 0.7f;
+        discN(ix, y + h * 0.24f, sel ? 11.0f : 10.0f, COL(255, 214, 70), 16);
+        cham(ix - 15.0f, y + h * 0.35f, ix + 15.0f, y + h * 0.50f, 7.0f, COL(255, 214, 70));
+    } else menuIcon(it, cx + sk * 0.68f, y + h * 0.32f, sel ? 1.5f : 1.3f, 1);
     y1 = y + h * 0.60f;
-    rect(x + 4.0f, y1 - 5.0f, x + w - 4.0f, y1 + 31.0f, CA(0, 0, 0, 0x30));                     /* faixa escura atras do texto */
-    rect(x + 4.0f, y1 - 5.0f, x + w - 4.0f, y1 - 4.0f, CA(255, 255, 255, 0x28));
-    textCF(cx + 1.5f, y1 + 2.0f, 0.36f, CA(0, 0, 0, 0x70), L1[it], w - 10.0f);                  /* titulo: mesma fonte em todos os cartoes */
-    textCF(cx, y1, 0.36f, COL(255, 255, 255), L1[it], w - 10.0f);
-    textCF(cx, y1 + 19.0f, 0.215f, COL(235, 245, 255), L2[it], w - 10.0f);
-    if (!sel) rect(x + 3.0f, y + 3.0f, x + w - 3.0f, y + h - 3.0f, CA(0, 0, 20, 0x26));         /* os outros cartoes ficam um pouco mais escuros */
-    else tri(cx - 7.0f, y + h + 7.0f, cx + 7.0f, y + h + 7.0f, cx, y + h + 15.0f, COL(255, 225, 90));   /* seta para a caixa de informacoes */
+    slantSeg(x + 3, x + w - 3, y, h, sk, 0.56f, 0.93f, CA(0, 0, 0, 0x40));                                    /* faixa escura atras do texto */
+    textCF(cx + sk * 0.38f + 1.5f, y1 + 2.0f, 0.36f, CA(0, 0, 0, 0x70), L1[it], w - 14.0f);
+    textCF(cx + sk * 0.38f, y1, 0.36f, COL(255, 255, 255), L1[it], w - 14.0f);
+    textCF(cx + sk * 0.38f, y1 + 19.0f, 0.215f, COL(235, 245, 255), L2[it], w - 14.0f);
+    if (!sel) slant(x, y, x + w, y + h, sk, CA(0, 0, 20, 0x2c));                                               /* os outros cartoes ficam mais escuros */
+    else {
+        float sw = fmodf(menuT * 1.5f, 160.0f) - 40.0f;                                                          /* brilho diagonal que corre no selecionado */
+        if (sw > 0.0f && sw < h) slantSeg(x, x + w, y + sw, 6.0f, sk * 0.1f, 0.0f, 1.0f, CA(255, 255, 255, 0x24));
+        tri(cx - 7.0f, y + h + 8.0f, cx + 7.0f, y + h + 8.0f, cx, y + h + 16.0f, COL(255, 225, 90));            /* seta para a caixa de informacoes */
+    }
 }
 
 static void drawMenuScreen(void)
@@ -145,6 +143,8 @@ static void drawMenuScreen(void)
         u64 glow = GS_SETREG_RGBAQ(140, 70, 10, 0x40, 0x00);
         u64 tc = COL(255, 200 + (int)(45 * s1), 40 + (int)(30 * s2));
         int e;
+        slant(x0 - 62.0f, ty + 2.0f, x0 + tw(sc, tt) + 58.0f, ty + 40.0f, 18.0f, CA(200, 40, 36, 0x58));      /* faixa inclinada atras do logo */
+        slant(x0 - 62.0f, ty + 38.0f, x0 + tw(sc, tt) + 58.0f, ty + 41.0f, 18.0f, CA(255, 190, 50, 0x80));
         text(x0 + 4, ty + 5, sc, GS_SETREG_RGBAQ(0, 0, 0, 0x60, 0x00), tt);          /* sombra */
         text(x0 - 3, ty - 3, sc, glow, tt); text(x0 + 3, ty - 3, sc, glow, tt);
         text(x0 - 3, ty + 3, sc, glow, tt); text(x0 + 3, ty + 4, sc, glow, tt);

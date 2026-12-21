@@ -986,7 +986,7 @@ static void hbox(float x1, float y1, float x2, float y2, u64 border, u64 fill)
         rect(x1, ya, x2, yb, k < 2 ? CA(255, 255, 255, 0x08 - k * 3) : CA(0, 0, 0, 0x06 + (k - 2) * 8));
     }
 #endif
-    cham(x1, y1, x2, y2, c, CA(84, 40, 160, 0x1c));       /* verniz roxo (combina com os menus) */
+    cham(x1, y1, x2, y2, c, CA(40, 70, 130, 0x1c));       /* verniz roxo (combina com os menus) */
     rect(x1 + c, y1, x2 - c, y1 + 1.0f, CA(255, 255, 255, 0x2c));
     rect(x1 + c, y2 - 1.0f, x2 - c, y2, CA(0, 0, 0, 0x30));
 }
