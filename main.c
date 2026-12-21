@@ -1459,6 +1459,13 @@ static void initFontTex(void)
 }
 
 /* desenha o texto: avanco de 24.5*s por letra (como a fonte antiga), y = topo das maiusculas */
+static float fontSk = 0.0f;                 /* >0 = letra inclinada */
+static void ftQuad(GSTEXTURE *ft, float px, float py, float qx, float qy, float u, float v, float cw, float ch, u64 c)
+{
+    float k = fontSk * qy;
+    if (fontSk == 0.0f) { gsKit_prim_sprite_texture(g, ft, px, py, u, v, px + qx, py + qy, u + cw, v + ch, 2, c); return; }
+    gsKit_prim_quad_texture(g, ft, px + k, py, u, v, px + qx + k, py, u + cw, v, px, py + qy, u, v + ch, px + qx, py + qy, u + cw, v + ch, 2, c);
+}
 static void textRaw(float x, float y, float s, u64 c, const char *t)
 {
     float A, kx, ky, qx, qy, ox, oy;
@@ -1485,9 +1492,9 @@ static void textRaw(float x, float y, float s, u64 c, const char *t)
             px = cx - ox + OX; py = y - oy + OY;
             if (big) { px = floorf(px + 0.5f); py = floorf(py + 0.5f); }    /* pixel inteiro: sem borrar no meio do pixel */
             if (pass == 0) {
-                gsKit_prim_sprite_texture(g, ft, px, py, (float)u, (float)(v + oo), px + qx, py + qy, (float)(u + cw), (float)(v + oo + chh), 2, olc);
+                ftQuad(ft, px, py, qx, qy, (float)u, (float)(v + oo), (float)cw, (float)chh, olc);
             } else {
-                gsKit_prim_sprite_texture(g, ft, px, py, (float)u, (float)v, px + qx, py + qy, (float)(u + cw), (float)(v + chh), 2, c);
+                ftQuad(ft, px, py, qx, qy, (float)u, (float)v, (float)cw, (float)chh, c);
             }
         }
     }
@@ -8898,8 +8905,26 @@ static u64 skyCol(float f)
 }
 #endif
 static void slant(float x1, float y1, float x2, float y2, float sk, u64 c);   /* definida mais abaixo (formas inclinadas) */
+#include "bg_menu.h"
+static GSTEXTURE bgTex;
+static int bgOk = 0;
+static void initBgTex(void)
+{
+    bgTex.Width = 512; bgTex.Height = 448; bgTex.PSM = GS_PSM_CT16;
+    bgTex.Mem = (u32 *)BG_MENU; bgTex.Filter = GS_FILTER_LINEAR;
+    bgTex.Vram = gsKit_vram_alloc(g, gsKit_texture_size(512, 448, GS_PSM_CT16), GSKIT_ALLOC_USERBUFFER);
+    if (bgTex.Vram == GSKIT_ALLOC_ERROR) return;       /* sem VRAM: fica o cenario antigo */
+    gsKit_texture_upload(g, &bgTex);
+    bgOk = 1;
+}
+
 static void drawBackdropEx(int withBalls)
 {
+    if (bgOk) {
+        gsKit_prim_sprite_texture(g, &bgTex, OX, OY, 0.0f, 0.0f, 640.0f + OX, 448.0f + OY, 512.0f, 448.0f, 1, COL(128, 128, 128));
+        if (state != S_MENU) rect(0, 0, 640, 448, CA(0, 0, 0, withBalls ? 0x38 : 0x50));
+        return;
+    }
     int k, i;
     (void)skyCol; (void)palmTree;                                    /* o cenario antigo (bar) deixou de ser usado */
     /* ARENA: palco escuro com fachos de luz, listras e um piso com grade em perspectiva */
@@ -8953,41 +8978,20 @@ static void slantG(float x1, float y1, float x2, float y2, float sk, u64 ct, u64
     for (k = 0; k < n; k++) slantSeg(x1, x2, y1, y2 - y1, sk, (float)k / n, (float)(k + 1) / n, fpLerpC(ct, cb, (k + 0.5f) / n));
 }
 
-static void panel(float x1, float y1, float x2, float y2)          /* painel de aco escuro com cantos cortados e filetes laranja/azul */
+static void panel(float x1, float y1, float x2, float y2)          /* vidro verde com borda cinza */
 {
-    const float c = 12.0f;
-    u64 top = CA(40, 44, 78, 0x7a), bot = CA(10, 12, 28, 0x7a), og = COL(255, 150, 30), st = COL(70, 150, 235);
-    quad(x1 + 3, y1 + 5, x2 + 5, y1 + 5, x2 + 5, y2 + 7, x1 + 3, y2 + 7, CA(0, 0, 0, 0x30));          /* sombra */
-    quad(x1 + c, y1, x2, y1, x2, y1 + c, x1, y1 + c, top);                                           /* topo com o canto cortado */
-    gradV(x1, y1 + c, x2, y2 - c, top, bot);
-    quad(x1, y2 - c, x2, y2 - c, x2 - c, y2, x1, y2, bot);                                           /* base com o canto cortado */
-    rect(x1 + c, y1 - 1.5f, x2, y1 + 1.5f, og);                                                     /* filete laranja em cima */
-    beam(x1 + c, y1, x1, y1 + c, 3.0f, og);
-    rect(x1 - 1.5f, y1 + c, x1 + 1.5f, y2 - c, st);
-    rect(x1, y2 - 1.5f, x2 - c, y2 + 1.5f, st);
-    beam(x2 - c, y2, x2, y2 - c, 3.0f, st);
-    rect(x2 - 1.5f, y1 + 1.5f, x2 + 1.5f, y2 - c, CA(70, 150, 235, 0x60));
-    rect(x2 - 22, y1 + 5, x2 - 6, y1 + 7, og); rect(x2 - 16, y1 + 9, x2 - 6, y1 + 11, CA(255, 150, 30, 0x80));   /* detalhe do canto */
-    frameR(x1 + 5, y1 + 5, x2 - 5, y2 - 5, 1.0f, CA(255, 255, 255, 0x0e));
+    rect(x1, y1, x2, y2, CA(8, 34, 26, 0x66));
+    frameR(x1, y1, x2, y2, 1.5f, CA(190, 200, 195, 0x70));
 }
 
 
 /* ===== visual dos menus: titulo, rodape com botoes, pilulas e barras ===== */
-static void uiTitle(const char *t)                    /* faixa do topo: banner vermelho inclinado sobre fundo escuro com listras */
+static void uiTitle(const char *t)                    /* barra amarela com letra preta inclinada */
 {
-    float sc = 0.6f, w = tw(sc, t), x0 = 320.0f - w * 0.5f, sh = fmodf(menuT * 4.0f, 640.0f), off = fmodf(menuT * 0.3f, 52.0f);
-    int k;
-    gradV(0, 0, 640, 34, CA(8, 10, 24, 0x90), CA(26, 14, 44, 0x90));
-    for (k = 1; k < 12; k++) slant(k * 52.0f - off, 0, k * 52.0f - off + 14.0f, 34, 12.0f, CA(255, 255, 255, 0x07));      /* listras correndo */
-    slant(x0 - 38, 3, x0 + w + 38, 31, 14.0f, CA(255, 200, 60, 0x90));                                                      /* contorno dourado */
-    slantG(x0 - 36, 4, x0 + w + 36, 30, 14.0f, COL(214, 44, 38), COL(120, 20, 34));                                         /* banner vermelho */
-    slantSeg(x0 - 36, x0 + w + 36, 4, 26, 14.0f, 0.0f, 0.4f, CA(255, 255, 255, 0x1c));                                      /* brilho */
-    text(x0 + 2, 10, sc, CA(0, 0, 0, 0x80), t);
-    text(x0, 7, sc, COL(255, 248, 225), t);
-    tri(x0 - 62, 11, x0 - 62, 25, x0 - 50, 18, COL(255, 190, 50)); tri(x0 - 76, 11, x0 - 76, 25, x0 - 64, 18, CA(255, 190, 50, 0x80));
-    tri(x0 + w + 62, 11, x0 + w + 62, 25, x0 + w + 50, 18, COL(255, 190, 50)); tri(x0 + w + 76, 11, x0 + w + 76, 25, x0 + w + 64, 18, CA(255, 190, 50, 0x80));
-    rect(0, 34, 640, 36, CA(255, 140, 30, 0x90));
-    rect(sh, 34, sh + 70 > 640 ? 640.0f : sh + 70, 36, CA(255, 255, 220, 0x90));                                           /* brilho que corre */
+    float w = tw(0.6f, t), x = 320.0f - w * 0.5f;
+    slant(x - 34, 3, x + w + 34, 34, 9.0f, COL(90, 66, 0));
+    slantG(x - 32, 5, x + w + 32, 32, 8.0f, COL(255, 214, 20), COL(214, 156, 0));
+    fontSk = 0.2f; text(x, 9, 0.6f, COL(20, 16, 4), t); fontSk = 0.0f;
 }
 
 /* botoes do controle: 0 X, 1 O, 2 TRIANGULO, 3 QUADRADO, 4 START, 5 SELECT, 6 CIMA/BAIXO, 7 ESQ/DIR, 8 L1/R1
@@ -9007,20 +9011,20 @@ static void uiKey(float x, float y, int k)
     u64 wh = COL(255,255,255), dim = COL(100,108,128);
     switch (k) {
     case 0: case 1: case 2: case 3: {                                /* botoes de acao: disco colorido + simbolo branco */
-        u64 body = k == 0 ? COL(70,120,235) : k == 1 ? COL(220,64,64) : k == 2 ? COL(40,170,110) : COL(200,90,170);
+        u64 body = COL(24,26,30), sym = k == 0 ? COL(90,140,255) : k == 1 ? COL(240,80,80) : k == 2 ? COL(60,220,140) : COL(230,120,200);
         discN(cx, cy, 10.0f, COL(18,20,32), 14);                   /* contorno escuro */
         discN(cx, cy, 9.0f, body, 14);
         discN(cx - 2.5f, cy - 3.5f, 3.0f, CA(255, 255, 255, 0x28), 8);   /* brilho */
         if (k == 0) {                                              /* X: dois tracos cruzados */
-            beam(cx - 3.8f, cy - 3.8f, cx + 3.8f, cy + 3.8f, 2.4f, wh);
-            beam(cx + 3.8f, cy - 3.8f, cx - 3.8f, cy + 3.8f, 2.4f, wh);
+            beam(cx - 3.8f, cy - 3.8f, cx + 3.8f, cy + 3.8f, 2.4f, sym);
+            beam(cx + 3.8f, cy - 3.8f, cx - 3.8f, cy + 3.8f, 2.4f, sym);
         } else if (k == 1) {                                       /* O: anel */
-            ringN(cx, cy, 4.4f, 2.0f, 14, wh);
+            ringN(cx, cy, 4.4f, 2.0f, 14, sym);
         } else if (k == 2) {                                       /* triangulo vazado */
-            tri(cx, cy - 5.5f, cx - 5.8f, cy + 4.2f, cx + 5.8f, cy + 4.2f, wh);
+            tri(cx, cy - 5.5f, cx - 5.8f, cy + 4.2f, cx + 5.8f, cy + 4.2f, sym);
             tri(cx, cy - 2.2f, cx - 2.7f, cy + 2.2f, cx + 2.7f, cy + 2.2f, body);
         } else {                                                   /* quadrado vazado */
-            rect(cx - 4.6f, cy - 4.6f, cx + 4.6f, cy + 4.6f, wh);
+            rect(cx - 4.6f, cy - 4.6f, cx + 4.6f, cy + 4.6f, sym);
             rect(cx - 2.6f, cy - 2.6f, cx + 2.6f, cy + 2.6f, body);
         }
         break; }
@@ -9061,9 +9065,7 @@ static void uiFoot(int n, const int *ks, const char *const *ls)     /* rodape: b
     int i;
     for (i = 0; i < n; i++) tot += UIKW[ks[i]] + 6.0f + tw(0.3f, ls[i]) + (i + 1 < n ? 18.0f : 0.0f);
     x = 320.0f - tot * 0.5f;
-    gradV(0, 424, 640, 448, CA(8, 10, 24, 0x90), CA(0, 0, 8, 0x90));
-    rect(0, 424, 640, 426, CA(255, 140, 30, 0x70));
-    slant(0, 426, 90, 448, 10.0f, CA(214, 44, 38, 0x50)); slant(550, 426, 640, 448, 10.0f, CA(70, 150, 235, 0x40));   /* faixas nas pontas */
+    rect(0, 424, 640, 448, CA(0, 20, 14, 0x60));
     for (i = 0; i < n; i++) {
         uiKey(x, 427, ks[i]);
         x += UIKW[ks[i]] + 6.0f;
@@ -10598,7 +10600,7 @@ static void csTile(int slot, float x, float y)
     bc = col >= 0 ? COL(CSC[col][0], CSC[col][1], CSC[col][2]) : COL(rr / 2 + 30, rg / 2 + 30, rb / 2 + 30);
     slant(x + 2.0f, y + 4.0f, x + w + 2.0f, y + h + 4.0f, sk, CA(0, 0, 0, 0x34));                 /* sombra */
     slant(x - 1.5f, y - 1.5f, x + w + 1.5f, y + h + 1.5f, sk, bc);                                /* borda */
-    slantG(x, y, x + w, y + h, sk, COL(rr / 5 + 12, rg / 5 + 12, rb / 5 + 22), COL(rr / 9 + 6, rg / 9 + 6, rb / 9 + 12));
+    slantG(x, y, x + w, y + h, sk, isCur ? COL(255, 214, 20) : COL(168, 170, 172), isCur ? COL(200, 146, 0) : COL(78, 80, 84));
     if (slot < NCHARS) {
         float cx = x + w * 0.5f + sk * 0.5f;
         discN(cx, y + 15.0f, 15.0f, CA(rr, rg, rb, 0x1c), 14);
@@ -10638,7 +10640,7 @@ static void csHeroBack(int pl, float x1, float x2)                /* painel alto
     const char *who = csWho(pl);
     float tg = tw(0.28f, who) + 18.0f;
     slant(x1 + 4, y1 + 5, x2 + 4, y2 + 5, sk, CA(0, 0, 0, 0x34));
-    slantG(x1, y1, x2, y2, sk, on ? CA(cc[0] / 4 + 10, cc[1] / 4 + 10, cc[2] / 4 + 22, 0x7a) : CA(22, 26, 46, 0x7a), CA(6, 8, 20, 0x7a));
+    slantG(x1, y1, x2, y2, sk, on ? CA(cc[0] / 4 + 10, cc[1] / 4 + 30, cc[2] / 4 + 20, 0x6a) : CA(10, 40, 30, 0x66), CA(4, 16, 12, 0x70));
     for (k = 0; k < 4; k++) slant(x1 + 12 + k * 28.0f, y1, x1 + 20 + k * 28.0f, y2, sk, CA(255, 255, 255, 0x06));    /* listras */
     if (on) {                                                                                                          /* holofote */
         quad(mx - 10.0f, y1 + 20.0f, mx + 10.0f, y1 + 20.0f, mx + 58.0f, 350.0f, mx - 58.0f, 350.0f, CA(cc[0], cc[1], cc[2], 0x0c + (int)(6 * pu)));
@@ -12228,80 +12230,31 @@ static void drawMenuScreen(void)
     if (state == S_MENU && pScr == 1) { statsDraw(); return; }
     if (state == S_MENU && csEd) { uiTitle("MEU PERSONAGEM"); edDraw(); return; }
 
-    drawMenuTop();
-
-    /* logo */
+    /* lista de botoes como na arte (o logo ja esta no fundo) */
     {
-        float ty = 54.0f + 2.0f * sinf(menuT * 0.06f), sc = 1.0f;
-        const char *tt = "8 BALL REIS";
-        float x0 = 320.0f - tw(sc, tt) * 0.5f;
-        u64 glow = GS_SETREG_RGBAQ(140, 70, 10, 0x40, 0x00);
-        u64 tc = COL(255, 200 + (int)(45 * s1), 40 + (int)(30 * s2));
-        int e;
-        slant(x0 - 62.0f, ty + 2.0f, x0 + tw(sc, tt) + 58.0f, ty + 40.0f, 18.0f, CA(200, 40, 36, 0x58));      /* faixa inclinada atras do logo */
-        slant(x0 - 62.0f, ty + 38.0f, x0 + tw(sc, tt) + 58.0f, ty + 41.0f, 18.0f, CA(255, 190, 50, 0x80));
-        text(x0 + 4, ty + 5, sc, GS_SETREG_RGBAQ(0, 0, 0, 0x60, 0x00), tt);          /* sombra */
-        text(x0 - 3, ty - 3, sc, glow, tt); text(x0 + 3, ty - 3, sc, glow, tt);
-        text(x0 - 3, ty + 3, sc, glow, tt); text(x0 + 3, ty + 4, sc, glow, tt);
-        text(x0, ty, sc, tc, tt);
-        text(x0, ty - 1.5f, sc, GS_SETREG_RGBAQ(255, 250, 205, 0x30, 0x00), tt);      /* brilho metalico */
-        for (e = 0; e < 2; e++) {                                                    /* bolas 8 nos lados */
-            float ex = e ? x0 + tw(sc, tt) + 28.0f : x0 - 28.0f, ey = ty + 14.0f;
-            discN(ex + 3, ey + 5, 15.0f, GS_SETREG_RGBAQ(0, 0, 0, 0x30, 0x00), 18);
-            discN(ex, ey, 15.0f, COL(12, 12, 18), 18);
-            discN(ex - 4.5f, ey - 5.5f, 4.0f, GS_SETREG_RGBAQ(255, 255, 255, 0x40, 0x00), 8);
-            discN(ex, ey, 7.5f, COL(245, 245, 245), 14);
-            text(ex - tw(0.45f, "8") * 0.5f + 1.0f, ey - 7.0f, 0.45f, COL(10, 10, 14), "8");
+        int sl;
+        char mb[32];
+        fontSk = 0.2f;
+        for (sl = 0; sl < 9; sl++) {
+            int it = MENU_ORD[sl], sel = it == menuSel;
+            float x = 366.0f, y = 114.0f + sl * 26.5f;
+            slant(x - 1.5f, y - 1.5f, 619.5f, y + 25.0f, 9.0f, sel ? COL(255, 236, 130) : COL(205, 208, 210));
+            slantG(x, y, 618.0f, y + 23.5f, 8.0f, sel ? COL(255, 212, 16) : COL(150, 152, 154), sel ? COL(214, 156, 0) : COL(80, 82, 86));
+            text(x + 36.0f, y + 6.0f, 0.46f, sel ? COL(20, 16, 4) : COL(255, 255, 255), ITEM[it]);
+            if (sel) {
+                tri(x - 24.0f, y + 1.0f, x - 24.0f, y + 23.0f, x - 3.0f, y + 12.0f, COL(0, 0, 0));
+                tri(x - 21.0f, y + 5.0f, x - 21.0f, y + 19.0f, x - 7.0f, y + 12.0f, COL(255, 255, 255));
+            }
         }
-        textC(ty + 40.0f, 0.3f, COL(255, 225, 150), "BY " GAME_AUTHOR);
+        fontSk = 0.0f;
+        panel(15, 360, 625, 410);
+        textFit(28.0f, 368.0f, 0.34f, COL(255, 255, 255), DESC[menuSel], 584.0f);
+        sprintf(mb, "MOEDAS: %d", shCoins);
+        textFit(28.0f, 390.0f, 0.3f, COL(255, 214, 40), mb, 300.0f);
     }
-
-    /* cartoes dos modos + caixa de informacoes */
     {
-        static const char *BUL[9][3] = {
-            { "A AVENTURA CHEGA EM BREVE", "PERSONAGENS, MESAS E TACOS", "UMA CAMPANHA CONTRA RIVAIS" },
-            { "CONTRA O RIVAL OU UM AMIGO", "6 MODOS DE JOGO", "18 PERSONAGENS, 28 MESAS" },
-            { "MATA-MATA: 16 OU 8 JOGADORES", "OITAVAS, QUARTAS, SEMI, FINAL", "PERDEU, ESTA FORA!" },
-            { "MP3 E WAV DO PEN DRIVE", "ORDEM ALEATORIA", "" },
-            { "GIZ, BOLAS E RASTROS", "EFEITOS DE CACAPA", "TITULOS E MOLDURAS" },
-            { "SOM, MUSICA E VOLUME", "EFEITOS E DICAS NA TELA", "CREDITOS DO JOGO" },
-            { "CHAPEUS E ROUPAS", "ACESSORIOS", "10 CORES" },
-            { "ESCOLHA 1 DE 3 CARTAS A CADA VITORIA", "UM CHEFE A CADA 3 VITORIAS", "O RIVAL APRENDE O SEU JEITO DE JOGAR" },
-            { "TODOS CONTRA TODOS: 21 OU 42 RODADAS", "TABELA COM LIBERTADORES E REBAIXAMENTO", "ARTILHEIROS, PREMIOS E VARIAS TEMPORADAS" } };
-        static const int fk[2] = { 7, 0 };
-        static const char *const fl[2] = { "ESCOLHER", "CONFIRMAR" };
-        char mb[160];
-        int sl, q;
-        const float CW = 64.0f, CG = 3.0f, CY = 136.0f, CH = 132.0f, CX0 = 20.0f;
-
-        for (sl = 0; sl < 9; sl++) {                                  /* o selecionado por ultimo: fica por cima e maior */
-            int it = MENU_ORD[sl];
-            if (it != menuSel) drawMenuCard(it, CX0 + sl * (CW + CG), CY, CW, CH, 0);
-        }
-        sl = menuSlot(menuSel);
-        drawMenuCard(menuSel, CX0 + sl * (CW + CG) - 4.0f, CY - 10.0f, CW + 8.0f, CH + 14.0f, 1);
-
-        panel(36, 292, 604, 352);
-        textCF(320.0f, 298.0f, 0.46f, COL(255, 215 + (int)(30 * s1), 70), ITEM[menuSel], 540.0f);
-        textCF(320.0f, 322.0f, 0.3f, COL(150, 220, 255), DESC[menuSel], 540.0f);
-        mb[0] = 0;
-        for (q = 0; q < 3; q++) {
-            char one[40];
-            const char *bl = BUL[menuSel][q];
-            if (menuSel == 3 && q == 2) { sprintf(one, "%d MUSICAS ENCONTRADAS", musicCount()); bl = one; }
-            if (menuSel == 4 && q == 0) { sprintf(one, "VOCE TEM %d MOEDAS", shCoins); bl = one; }
-            if (menuSel == 7 && q == 1 && runBest > 0) { sprintf(one, "RECORDE DA SESSAO: %d VITORIAS", runBest); bl = one; }
-            if (!bl[0]) continue;
-            if (mb[0]) strcat(mb, "  -  ");
-            strcat(mb, bl);
-        }
-        textCF(320.0f, 337.0f, 0.26f, COL(190,200,215), mb, 540.0f);
-
-        rect(36, 392, 604, 393, CA(80, 110, 100, 0x50));
-        text(36, 400, 0.28f, COL(215,225,235), "CRIADOR: " GAME_AUTHOR);
-        textCF(320.0f, 366.0f, 0.3f, COL(150,225,170), "TRIANGULO: ESTATISTICAS E CONQUISTAS", 500.0f);
-        sprintf(buf, "VERSAO %s", GAME_VERSION);
-        text(604.0f - tw(0.28f, buf), 400, 0.28f, COL(215,225,235), buf);
+        static const int fk[2] = { 6, 0 };
+        static const char *const fl[2] = { "ESCOLHER", "SELECIONAR" };
         uiFoot(2, fk, fl);
     }
 }
@@ -13708,6 +13661,7 @@ int main(int argc, char *argv[])
 #if USE_TEXTURE_BALLS
     initBallTex();
 #endif
+    initBgTex();
     initFontTex();                                 /* fonte nitida com contorno (se falhar, usa a fonte padrao) */
     initHudTex();                                  /* imagens das bolas do HUD */
 #if GFX_MIP && USE_TEXTURE_BALLS
