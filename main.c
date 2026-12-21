@@ -8921,7 +8921,9 @@ static void initBgTex(void)
 static void drawBackdropEx(int withBalls)
 {
     if (bgOk) {
-        gsKit_prim_sprite_texture(g, &bgTex, OX, OY, 0.0f, 0.0f, 640.0f + OX, 448.0f + OY, 512.0f, 448.0f, 1, COL(128, 128, 128));
+        int sub = state != S_MENU;
+        gsKit_prim_sprite_texture(g, &bgTex, OX, OY, sub ? 270.0f : 0.0f, sub ? 165.0f : 0.0f, 640.0f + OX, 448.0f + OY,
+                                  sub ? 487.0f : 512.0f, sub ? 355.0f : 448.0f, 1, COL(128, 128, 128));
         if (state != S_MENU) rect(0, 0, 640, 448, CA(0, 0, 0, withBalls ? 0x38 : 0x50));
         return;
     }
@@ -8991,7 +8993,7 @@ static void uiTitle(const char *t)                    /* barra amarela com letra
     float w = tw(0.6f, t), x = 320.0f - w * 0.5f;
     slant(x - 34, 3, x + w + 34, 34, 9.0f, COL(90, 66, 0));
     slantG(x - 32, 5, x + w + 32, 32, 8.0f, COL(255, 214, 20), COL(214, 156, 0));
-    fontSk = 0.2f; text(x, 9, 0.6f, COL(20, 16, 4), t); fontSk = 0.0f;
+    { float old = fontSk; fontSk = 0.2f; text(x, 9, 0.6f, COL(20, 16, 4), t); fontSk = old; }
 }
 
 /* botoes do controle: 0 X, 1 O, 2 TRIANGULO, 3 QUADRADO, 4 START, 5 SELECT, 6 CIMA/BAIXO, 7 ESQ/DIR, 8 L1/R1
@@ -10901,6 +10903,12 @@ static void mcIcon(int m, float cx, float cy)
     }
 }
 
+static void menuBar(float x1, float y1, float x2, float y2, int sel)
+{
+    slant(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, 8.0f, sel ? COL(255, 236, 130) : COL(190, 194, 196));
+    slantG(x1, y1, x2, y2, 8.0f, sel ? COL(255, 212, 16) : COL(122, 125, 128), sel ? COL(214, 156, 0) : COL(62, 65, 70));
+}
+
 static void drawModeCards(float y, int foc)
 {
     static const char *const L1[NGM] = { "BOLA 8", "SINUCA", "BOLA 8", "MORTE", "CORRIDA", "BOLA 8", "PAR OU" };
@@ -10908,18 +10916,17 @@ static void drawModeCards(float y, int foc)
     const float x0 = 68.0f, cw = 68.0f, gap = (504.0f - NGM * 68.0f) / (NGM - 1);
     int m;
     char nb[40];
-    if (foc) selBar(68, 572, y, 24);                                       /* titulo da linha, igual as outras: MODO ........ < NOME > */
-    text(98, y, 0.5f, foc ? COL(255,240,150) : COL(175,185,195), "MODO");
+    menuBar(70.0f, y - 5, 564.0f, y + 21, foc);                                       /* titulo da linha, igual as outras: MODO ........ < NOME > */
+    text(98, y, 0.5f, foc ? COL(20,16,4) : COL(255,255,255), "MODO");
     sprintf(nb, "< %s >", GMN[gmode]);
-    text(556 - tw(0.5f, nb), y, 0.5f, COL(255,255,255), nb);
+    text(556 - tw(0.5f, nb), y, 0.5f, foc ? COL(20,16,4) : COL(255,255,255), nb);
     for (m = 0; m < NGM; m++) {
         int on = (m == gmode), hot = on && foc;
         float x = x0 + m * (cw + gap), t = y + 28.0f - (hot ? 2.0f * fabsf(sinf(menuT * 0.1f)) : 0.0f), b = y + 74.0f;
-        u64 bc = hot ? COL(255, 215, 60) : (on ? COL(90, 200, 120) : COL(60, 70, 88));
-        u64 fc = hot ? COL(128, 84, 12) : (on ? COL(22, 76, 48) : COL(30, 26, 60));
-        u64 tc = hot ? COL(255, 240, 150) : (on ? COL(170, 235, 190) : COL(140, 150, 170));
+        u64 bc = on ? COL(255, 236, 130) : COL(190, 194, 196);
+        u64 tc = on ? COL(20, 16, 4) : COL(255, 255, 255);
         slant(x - 1.5f, t - 1.5f, x + cw + 1.5f, b + 1.5f, 6.0f, bc);
-        slantG(x, t, x + cw, b, 6.0f, fc, COL(10, 12, 28));
+        slantG(x, t, x + cw, b, 6.0f, on ? COL(255, 212, 16) : COL(122, 125, 128), on ? COL(214, 156, 0) : COL(62, 65, 70));
         slantSeg(x, x + cw, t, b - t, 6.0f, 0.0f, 0.2f, CA(255, 255, 255, hot ? 0x22 : 0x12));
         mcIcon(m, x + cw * 0.5f + 3.0f, t + 12.0f);
         text(x + cw * 0.5f + 3.0f - tw(0.25f, L1[m]) * 0.5f, t + 24.0f, 0.25f, tc, L1[m]);
@@ -10928,7 +10935,7 @@ static void drawModeCards(float y, int foc)
 }
 
 static void textCF(float cx, float y, float sc, u64 c, const char *t, float maxw);
-static void drawSetupScreen(void)
+static void drawSetupBody(void)
 {
     static const char *LBL[NSR] = { "ADVERSARIO", "DIFICULDADE", "TEMPO POR JOGADA", "MODO", "MESA",
                                     "COR DAS BOLAS", "COR JOGADOR 1", "COR JOGADOR 2", "PERSONAGEM", "PERSONAGEM", "BOLA BRANCA", "LINHA GUIA", "INICIAR PARTIDA", "PROXIMA ETAPA", "HABILIDADES", "MESA DO PERSONAGEM", "VER REPLAY ANTERIOR", "SO TACO PADRAO", "AMIGO NO TORNEIO", "FASE INICIAL" };
@@ -10951,16 +10958,16 @@ static void drawSetupScreen(void)
         float x1 = 52.0f + i * 136.0f, x2 = x1 + 128.0f;
         int cur = (i == setStep), done = (i < setStep);
         char lb[24], nb[4];
-        u64 dc = cur ? COL(255,215,60) : (done ? COL(90,200,120) : COL(60,70,88));
+        u64 dc = cur ? COL(255,236,130) : (done ? COL(90,200,120) : COL(190,194,196));
         slant(x1 - 1.5f, 38.5f, x2 + 1.5f, 59.5f, 8.0f, dc);                                /* pilula da etapa (inclinada) */
-        slantG(x1, 40, x2, 58, 8.0f, cur ? COL(170,70,20) : (done ? COL(26,96,56) : COL(34,38,66)), cur ? COL(110,30,24) : (done ? COL(14,52,34) : COL(14,16,34)));
+        slantG(x1, 40, x2, 58, 8.0f, cur ? COL(255,212,16) : (done ? COL(36,140,60) : COL(122,125,128)), cur ? COL(214,156,0) : (done ? COL(16,70,34) : COL(62,65,70)));
         slantSeg(x1, x2, 40, 18, 8.0f, 0.0f, 0.4f, CA(255, 255, 255, 0x14));
         if (i > 0) rect(x1 - 8, 49, x1 - 1.5f, 50, done || cur ? COL(90,200,120) : COL(60,70,88));
         discN(x1 + 11, 49, 7.5f, dc, 12);
         sprintf(nb, "%d", i + 1);
         text(x1 + 11 - tw(0.26f, nb) * 0.5f, 45, 0.26f, COL(10,14,24), nb);
         strcpy(lb, STEPN[i]);
-        text(x1 + 24, 44, 0.28f, cur ? COL(255,240,150) : (done ? COL(150,225,170) : COL(120,130,148)), lb);
+        text(x1 + 24, 44, 0.28f, cur ? COL(20,16,4) : COL(255,255,255), lb);
     }
     if (setStep == 1) {                                   /* etapa 1: seletor de personagem em grade (estilo jogo de luta) */
         static const int fk1[4] = { 7, 0, 1, 8 };
@@ -10974,18 +10981,15 @@ static void drawSetupScreen(void)
     for (i = 0; i < n; i++) {
         int row = v[i], sel = (i == setSel);
         float y = ry[i], vx;
-        u64 tc = sel ? COL(255,240,150) : COL(175,185,195), vc = COL(255,255,255);
+        u64 tc = sel ? COL(20,16,4) : COL(255,255,255), vc = COL(255,255,255);
 
         if (row == SR_MODE) { drawModeCards(y, sel); continue; }          /* seletor de modo: cartoes lado a lado */
-        if (row != SR_NEXT && row != SR_GO && row != SR_RPL)
-            rect(76, y + rh - 8.5f, 564, y + rh - 7.5f, CA(255, 255, 255, 0x12));   /* divisoria fina entre as linhas */
-
         if (row == SR_NEXT || row == SR_GO) {                     /* botao verde grande (como o JOGAR do 8 Ball Pool) */
             cham(70.0f, y - 6, 570.0f, y + 25, 6.0f, sel ? COL(255,236,120) : COL(18,70,24));
             cham(72.0f, y - 4, 568.0f, y + 23, 5.0f, COL(36,140,40));
             rect(76, y - 4, 564, y + 9, sel ? COL(98,214,64) : COL(72,184,56));
             rect(76, y - 4, 564, y - 1, CA(255, 255, 255, 0x30));
-        } else if (sel) selBar(68, 572, y, 24);
+        } else menuBar(70.0f, y - 6, 564.0f, y + rh - 10.0f, sel);
         if (row == SR_NEXT) {
             char nx[32];
             text(100, y + 2, 0.5f, CA(0, 40, 0, 0x70), LBL[row]);
@@ -10995,8 +10999,8 @@ static void drawSetupScreen(void)
             continue;
         }
         if (row == SR_RPL) {
-            text(98, y, 0.5f, sel ? COL(255,225,110) : COL(230,190,70), LBL[row]);
-            text(556 - tw(0.34f, "X: ASSISTIR"), y + 3, 0.34f, COL(150,160,175), "X: ASSISTIR");
+            text(98, y, 0.5f, tc, LBL[row]);
+            text(556 - tw(0.34f, "X: ASSISTIR"), y + 3, 0.34f, tc, "X: ASSISTIR");
             continue;
         }
         if (row == SR_GO) {
@@ -11139,8 +11143,7 @@ static void drawSetupScreen(void)
     else
         hint = "";
     if (hint[0]) {                                        /* faixa de dica fixa, logo acima do rodape: nunca cobre o painel nem o desenho */
-        rect(0, 394, 640, 422, CA(0, 0, 12, 0x58));
-        rect(0, 394, 640, 395, CA(255, 205, 60, 0x44));
+        panel(15.0f, 394.0f, 625.0f, 422.0f);
         textCF(320.0f, 402.0f, 0.3f, COL(205, 214, 228), hint, 600.0f);
     }
 
@@ -11180,6 +11183,7 @@ static void drawSetupScreen(void)
         uiFoot(4, fk, fl);                                /* por ultimo: nada cobre o rodape */
     }
 }
+static void drawSetupScreen(void) { fontSk = 0.2f; drawSetupBody(); fontSk = 0.0f; }
 
 static void drawNameScreen(void)
 {
