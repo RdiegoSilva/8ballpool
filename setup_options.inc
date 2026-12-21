@@ -176,14 +176,33 @@ static void drawSetupScreen(void)
         default:       sprintf(buf, "< %s >", BRC_NAME[colSel[1]]); break;
         }
         vx = 556 - tw(0.5f, buf);
-        {   /* setas ficam douradas na linha escolhida e apagadas nas outras; o valor fica em destaque */
+        {   /* seletor: pilula escura com setas triangulares (douradas e pulsando na linha escolhida), valor em destaque e posicao na lista */
             char inner[40];
-            int ln = (int)strlen(buf);
+            int ln = (int)strlen(buf), idx = -1, cnt = 0;
             u64 ac = sel ? COL(255, 215, 60) : COL(105, 114, 138);
+            float nd = sel ? 2.0f * sinf(menuT * 0.2f) : 0.0f;
             memcpy(inner, buf + 2, ln - 4); inner[ln - 4] = 0;
-            text(vx, y, 0.5f, ac, "<");
-            text(556 - tw(0.5f, ">"), y, 0.5f, ac, ">");
+            switch (row) {
+            case SR_LVL:   idx = botLevel; cnt = NLEVELS; break;
+            case SR_TIME:  idx = timeSel; cnt = NTIMES; break;
+            case SR_TABLE: idx = (tableRandom && !tableAuto) ? -1 : effTable(); cnt = NTABLES; break;
+            case SR_BALLS: idx = ballTheme; cnt = NTHEMES; break;
+            case SR_C0:    idx = colSel[0]; cnt = NBRC; break;
+            case SR_C1:    idx = colSel[1]; cnt = NBRC; break;
+            case SR_WB:    idx = wbSel[0]; cnt = NWB; break;
+            case SR_GD:    idx = gdSel[0]; cnt = NGD; break;
+            default: break;
+            }
+            slantG(vx - 8.0f, y - 4.0f, 560.0f, y + 16.0f, 5.0f, CA(8, 10, 24, 0x74), CA(20, 22, 44, 0x74));
+            if (sel) slantSeg(vx - 8.0f, 560.0f, y - 4.0f, 20.0f, 5.0f, 0.0f, 0.12f, CA(255, 215, 60, 0x60));
+            tri(vx + 9.0f - nd, y + 1.0f, vx + 9.0f - nd, y + 13.0f, vx + 2.0f - nd, y + 7.0f, ac);
+            tri(556.0f - 10.0f + nd, y + 1.0f, 556.0f - 10.0f + nd, y + 13.0f, 556.0f - 3.0f + nd, y + 7.0f, ac);
             text(vx + tw(0.5f, "< "), y, 0.5f, vc, inner);
+            if (cnt > 1) {                                  /* trilha: onde esta a opcao atual entre todas */
+                float tx1 = vx - 4.0f, tx2 = 556.0f, sw = (tx2 - tx1) / cnt;
+                rect(tx1, y + 17.0f, tx2, y + 19.0f, CA(255, 255, 255, 0x14));
+                if (idx >= 0) rect(tx1 + sw * idx, y + 17.0f, tx1 + sw * (idx + 1), y + 19.0f, sel ? COL(255, 215, 60) : COL(120, 130, 156));
+            }
         }
         if (row == SR_WB) drawSwatch(0, wbSel[0], vx - 18, y + 7);
         else if (row == SR_GD) drawSwatch(1, gdSel[0], vx - 24, y + 7);
@@ -191,6 +210,8 @@ static void drawSetupScreen(void)
             const TableDef *T = &TABLES[effTable()];
             rect(vx - 46, y - 1, vx - 12, y + 16, shade(T->wood, 0.9f, 0));
             rect(vx - 43, y + 2, vx - 15, y + 13, shade(T->felt, 1.0f, 0));
+            discN(vx - 43, y + 2, 2.0f, COL(8, 8, 12), 6); discN(vx - 29, y + 1, 1.6f, COL(8, 8, 12), 6); discN(vx - 15, y + 2, 2.0f, COL(8, 8, 12), 6);
+            discN(vx - 43, y + 13, 2.0f, COL(8, 8, 12), 6); discN(vx - 29, y + 14, 1.6f, COL(8, 8, 12), 6); discN(vx - 15, y + 13, 2.0f, COL(8, 8, 12), 6);
         } else if (row == SR_C0 || row == SR_C1) {      /* bolinha da cor */
             const u8 *bc = BC0[BRC[colSel[row == SR_C0 ? 0 : 1]]];
             discN(vx - 18, y + 7, 8.0f, shade(bc, 0.55f, 0), 12);
