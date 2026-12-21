@@ -8910,21 +8910,50 @@ static GSTEXTURE bgTex;
 static int bgOk = 0;
 static void initBgTex(void)
 {
-    bgTex.Width = 512; bgTex.Height = 448; bgTex.PSM = GS_PSM_CT16;
+    bgTex.Width = 640; bgTex.Height = 448; bgTex.PSM = GS_PSM_CT16;
     bgTex.Mem = (u32 *)BG_MENU; bgTex.Filter = GS_FILTER_LINEAR;
-    bgTex.Vram = gsKit_vram_alloc(g, gsKit_texture_size(512, 448, GS_PSM_CT16), GSKIT_ALLOC_USERBUFFER);
+    bgTex.Vram = gsKit_vram_alloc(g, gsKit_texture_size(640, 448, GS_PSM_CT16), GSKIT_ALLOC_USERBUFFER);
     if (bgTex.Vram == GSKIT_ALLOC_ERROR) return;       /* sem VRAM: fica o cenario antigo */
     gsKit_texture_upload(g, &bgTex);
     bgOk = 1;
+}
+
+static void bgAnim(int withBalls)                       /* animacao do menu por cima do fundo */
+{
+    int i;
+    for (i = 0; i < 2; i++) {                            /* fachos dos lustres balancando e pulsando */
+        float x = i ? 482.0f : 161.0f, sw = 22.0f * sinf(menuT * 0.02f + i * 2.4f);
+        int al = 0x0a + (int)(4.0f * sinf(menuT * 0.05f + i));
+        quad(x - 24, 44, x + 24, 44, x + sw + 110, 330, x + sw - 110, 330, CA(255, 200, 110, al));
+        quad(x - 14, 44, x + 14, 44, x + sw + 55, 330, x + sw - 55, 330, CA(255, 220, 150, al));
+        discSoft(x, 44.0f, 58.0f, 255, 200, 110, 0x30 + al, 0, 24);
+        discSoft(x + sw, 326.0f, 120.0f, 255, 220, 150, al + 6, 0, 24);
+    }
+    for (i = 0; i < 28; i++) {                           /* poeira subindo na luz */
+        float y = 340.0f - fmodf(menuT * (0.15f + (i % 5) * 0.06f) + i * 47.0f, 300.0f);
+        float x = (float)((i * 89) % 640) + 9.0f * sinf(menuT * 0.02f + i);
+        discN(x, y, 0.8f + (i % 3) * 0.4f, CA(255, 225, 170, 0x28 + (i % 4) * 8), 6);
+    }
+    for (i = 0; i < 3; i++) {                            /* brilhos na coroa e no logo */
+        static const float SX[3] = { 148, 84, 252 }, SY[3] = { 8, 78, 138 };
+        float k = sinf(menuT * 0.06f + i * 2.1f);
+        if (k > 0.0f) star4(SX[i], SY[i], 9.0f * k, CA(255, 250, 210, (int)(0x70 * k)));
+    }
+    for (i = 0; withBalls && i < 6; i++) {               /* bolas rolando na mesa */
+        int id = MB_ID[i];
+        discSoft(b[id].x + 4, b[id].y + 8, MBR * 1.5f, 0, 0, 0, 0x50, 0, 16);
+        drawBallAt(id, b[id].x, b[id].y, MBR);
+    }
 }
 
 static void drawBackdropEx(int withBalls)
 {
     if (bgOk) {
         int sub = state != S_MENU;
-        gsKit_prim_sprite_texture(g, &bgTex, OX, OY, sub ? 270.0f : 0.0f, sub ? 165.0f : 0.0f, 640.0f + OX, 448.0f + OY,
-                                  sub ? 487.0f : 512.0f, sub ? 355.0f : 448.0f, 1, COL(128, 128, 128));
-        if (state != S_MENU) rect(0, 0, 640, 448, CA(0, 0, 0, withBalls ? 0x38 : 0x50));
+        gsKit_prim_sprite_texture(g, &bgTex, OX, OY, sub ? 337.0f : 0.0f, sub ? 165.0f : 0.0f, 640.0f + OX, 448.0f + OY,
+                                  sub ? 609.0f : 640.0f, sub ? 355.0f : 448.0f, 1, COL(128, 128, 128));
+        if (sub) rect(0, 0, 640, 448, CA(0, 0, 0, withBalls ? 0x38 : 0x50));
+        else bgAnim(withBalls);
         return;
     }
     int k, i;
@@ -10888,8 +10917,8 @@ static void mcIcon(int m, float cx, float cy)
 
 static void menuBar(float x1, float y1, float x2, float y2, int sel)
 {
-    slant(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, 8.0f, sel ? COL(255, 236, 130) : COL(190, 194, 196));
-    slantG(x1, y1, x2, y2, 8.0f, sel ? COL(255, 212, 16) : COL(122, 125, 128), sel ? COL(214, 156, 0) : COL(62, 65, 70));
+    slant(x1 - 1.5f, y1 - 1.5f, x2 + 1.5f, y2 + 1.5f, 8.0f, sel ? COL(255, 236, 130) : COL(190,146,50));
+    slantG(x1, y1, x2, y2, 8.0f, sel ? COL(255, 212, 16) : COL(62,50,128), sel ? COL(214, 156, 0) : COL(26,20,66));
 }
 
 static void drawModeCards(float y, int foc)
@@ -10906,10 +10935,10 @@ static void drawModeCards(float y, int foc)
     for (m = 0; m < NGM; m++) {
         int on = (m == gmode), hot = on && foc;
         float x = x0 + m * (cw + gap), t = y + 28.0f - (hot ? 2.0f * fabsf(sinf(menuT * 0.1f)) : 0.0f), b = y + 74.0f;
-        u64 bc = on ? COL(255, 236, 130) : COL(190, 194, 196);
+        u64 bc = on ? COL(255, 236, 130) : COL(190,146,50);
         u64 tc = on ? COL(20, 16, 4) : COL(255, 255, 255);
         slant(x - 1.5f, t - 1.5f, x + cw + 1.5f, b + 1.5f, 6.0f, bc);
-        slantG(x, t, x + cw, b, 6.0f, on ? COL(255, 212, 16) : COL(122, 125, 128), on ? COL(214, 156, 0) : COL(62, 65, 70));
+        slantG(x, t, x + cw, b, 6.0f, on ? COL(255, 212, 16) : COL(62,50,128), on ? COL(214, 156, 0) : COL(26,20,66));
         slantSeg(x, x + cw, t, b - t, 6.0f, 0.0f, 0.2f, CA(255, 255, 255, hot ? 0x22 : 0x12));
         mcIcon(m, x + cw * 0.5f + 3.0f, t + 12.0f);
         text(x + cw * 0.5f + 3.0f - tw(0.25f, L1[m]) * 0.5f, t + 24.0f, 0.25f, tc, L1[m]);
@@ -10941,9 +10970,9 @@ static void drawSetupBody(void)
         float x1 = 52.0f + i * 136.0f, x2 = x1 + 128.0f;
         int cur = (i == setStep), done = (i < setStep);
         char lb[24], nb[4];
-        u64 dc = cur ? COL(255,236,130) : (done ? COL(90,200,120) : COL(190,194,196));
+        u64 dc = cur ? COL(255,236,130) : (done ? COL(90,200,120) : COL(190,146,50));
         slant(x1 - 1.5f, 38.5f, x2 + 1.5f, 59.5f, 8.0f, dc);                                /* pilula da etapa (inclinada) */
-        slantG(x1, 40, x2, 58, 8.0f, cur ? COL(255,212,16) : (done ? COL(36,140,60) : COL(122,125,128)), cur ? COL(214,156,0) : (done ? COL(16,70,34) : COL(62,65,70)));
+        slantG(x1, 40, x2, 58, 8.0f, cur ? COL(255,212,16) : (done ? COL(36,140,60) : COL(62,50,128)), cur ? COL(214,156,0) : (done ? COL(16,70,34) : COL(26,20,66)));
         slantSeg(x1, x2, 40, 18, 8.0f, 0.0f, 0.4f, CA(255, 255, 255, 0x14));
         if (i > 0) rect(x1 - 8, 49, x1 - 1.5f, 50, done || cur ? COL(90,200,120) : COL(60,70,88));
         discN(x1 + 11, 49, 7.5f, dc, 12);
@@ -12224,13 +12253,15 @@ static void drawMenuScreen(void)
         fontSk = 0.2f;
         for (sl = 0; sl < 9; sl++) {
             int it = MENU_ORD[sl], sel = it == menuSel;
-            float x = 366.0f, y = 114.0f + sl * 26.5f;
-            slant(x - 1.5f, y - 1.5f, 619.5f, y + 25.0f, 9.0f, sel ? COL(255, 236, 130) : COL(205, 208, 210));
-            slantG(x, y, 618.0f, y + 23.5f, 8.0f, sel ? COL(255, 212, 16) : COL(150, 152, 154), sel ? COL(214, 156, 0) : COL(80, 82, 86));
-            text(x + 36.0f, y + 6.0f, 0.46f, sel ? COL(20, 16, 4) : COL(255, 255, 255), ITEM[it]);
+            float x = 366.0f, y = 112.0f + sl * 27.0f;
+            u64 ct = sel ? COL(255, 216, 24) : COL(62, 50, 128), cb = sel ? COL(222, 164, 0) : COL(26, 20, 66);
+            slant(x - 1.5f, y - 1.5f, 619.5f, y + 22.5f, 9.0f, sel ? COL(255, 236, 130) : COL(190, 146, 50));
+            triG(x + 8.0f, y, 626.0f, y, 618.0f, y + 21.0f, ct, ct, cb);          /* degrade liso, sem faixas */
+            triG(x + 8.0f, y, 618.0f, y + 21.0f, x, y + 21.0f, ct, cb, cb);
+            text(x + 36.0f, y + 5.0f, 0.44f, sel ? COL(20, 16, 4) : COL(255, 255, 255), ITEM[it]);
             if (sel) {
-                tri(x - 24.0f, y + 1.0f, x - 24.0f, y + 23.0f, x - 3.0f, y + 12.0f, COL(0, 0, 0));
-                tri(x - 21.0f, y + 5.0f, x - 21.0f, y + 19.0f, x - 7.0f, y + 12.0f, COL(255, 255, 255));
+                tri(x - 24.0f, y, x - 24.0f, y + 21.0f, x - 3.0f, y + 10.5f, COL(0, 0, 0));
+                tri(x - 21.0f, y + 4.0f, x - 21.0f, y + 17.0f, x - 7.0f, y + 10.5f, COL(255, 255, 255));
             }
         }
         fontSk = 0.0f;
