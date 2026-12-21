@@ -7528,47 +7528,49 @@ static int charOln; static float bustYMax;      /* definidos junto do desenho do
 static void drawPlayerPanel(int pl)
 {
     float x1 = pl == 0 ? 6.0f : 412.0f, x2 = x1 + 222.0f, y1 = HUD_Y1, y2 = HUD_Y2;
-    float ax1 = pl == 0 ? x1 + 3.0f : x2 - 35.0f, ax2 = ax1 + 32.0f, ay1 = y1 + 2.0f, ay2 = y2 - 2.0f, acx = (ax1 + ax2) * 0.5f;
-    float c0 = pl == 0 ? ax2 + 7.0f : x1 + 9.0f, c1 = pl == 0 ? x2 - 9.0f : ax1 - 7.0f;
+    float ax1 = pl == 0 ? x1 + 1.0f : x2 - 37.0f, ax2 = ax1 + 36.0f, ay1 = y1 - 1.0f, ay2 = ay1 + 36.0f, acx = (ax1 + ax2) * 0.5f;
+    float c0 = pl == 0 ? ax2 + 8.0f : x1 + 8.0f, c1 = pl == 0 ? x2 - 8.0f : ax1 - 8.0f;
     int act = (pl == cur), k, slots = gmode == GM_BR ? 4 : (gmode == GM_PARIMPAR ? 7 : 8);
     const char *nm = pname(pl);
     const char *gn = gmode == GM_BR ? BRC_NAME[colSel[pl]] :
                      gmode == GM_PARIMPAR ? (grp[pl] == 0 ? "PARES" : "IMPARES") :
                      (grp[pl] < 0 ? (gmode == GM_RACE ? raceTxt(pl) : "MESA ABERTA") : (grp[pl] == 0 ? "LISAS" : "LISTRADAS"));
     u64 side = pl == 0 ? COL(80,140,225) : COL(225,90,92);
-    float rb = 6.4f, by = y1 + 25.0f, bx0 = c0 + 58.0f + rb, sp = (c1 - bx0 - rb) / (float)(slots - 1);
+    float rb = 7.2f, by = y1 + 24.0f, sp = (c1 - c0 - 2.0f * rb) / (float)(slots - 1), bx0, nw, nx;
     int sv = aaLvl;
-    if (sp > 15.0f) sp = 15.0f;
+    if (sp > 16.5f) sp = 16.5f;
+    bx0 = pl == 0 ? c0 + rb : c1 - rb - sp * (float)(slots - 1);        /* bolas encostadas no retrato */
 
-    hudGlass(x1, y1, x2, y2, act);
+    cham(x1 - 1.0f, y1 - 1.0f, x2 + 1.0f, y2 + 1.0f, 8.0f, act ? COL(96, 110, 150) : COL(52, 58, 80));
+    cham(x1, y1, x2, y2, 7.0f, COL(14, 16, 30));
+    gradV(x1 + 6.0f, y1 + 1.0f, x2 - 6.0f, y2 - 4.0f, act ? COL(40, 46, 76) : COL(24, 28, 48), COL(14, 16, 30));
     if (pl == 0) shopFrameDraw(shEq[SC_MOLDURA], x1, y1, x2, y2);          /* LOJA: moldura */
-    hudArrow(pl == 0 ? x2 - 6.0f : x1 + 2.0f, y1 + 17.0f, pl == 0 ? 1 : -1, act);
 
-    /* retrato: moldura fina dourada, fundo na cor do jogador e o personagem */
-    cham(ax1 - 1.5f, ay1 - 1.5f, ax2 + 1.5f, ay2 + 1.5f, 4.0f, act ? COL(214, 166, 52) : COL(120, 96, 44));
-    cham(ax1, ay1, ax2, ay2, 3.0f, pl == 0 ? COL(90, 150, 230) : COL(226, 100, 104));
-    gradV(ax1 + 2.0f, ay1 + 2.0f, ax2 - 2.0f, ay2 - 2.0f, COL(235, 240, 255), pl == 0 ? COL(120, 170, 235) : COL(240, 150, 150));   /* fundo claro: destaca personagens escuros */
-    aaLvl = 0;                                                              /* o personagem do HUD e desenhado sem contorno AA (muitos discos) */
-    bustYMax = 22.0f; charOln = 1;
-    drawChar(charSel[pl], acx, ay1 + 19.0f, 0.36f, 0, menuT, 0);
+    /* retrato grande: borda verde em quem joga */
+    cham(ax1 - 2.0f, ay1 - 2.0f, ax2 + 2.0f, ay2 + 2.0f, 6.0f, act ? COL(90, 230, 90) : COL(120, 130, 150));
+    cham(ax1, ay1, ax2, ay2, 4.0f, COL(16, 60, 50));
+    gradV(ax1 + 2.0f, ay1 + 2.0f, ax2 - 2.0f, ay2 - 2.0f, COL(225, 240, 235), pl == 0 ? COL(110, 165, 225) : COL(230, 140, 140));
+    aaLvl = 0;
+    bustYMax = 30.0f; charOln = 1;
+    drawChar(charSel[pl], acx, ay1 + 21.5f, 0.36f, 0, menuT, 0);
     bustYMax = 25.0f; charOln = 0;
     aaLvl = sv;
-    rect(ax1 + 3.0f, ay2 - 2.0f, ax2 - 3.0f, ay2, side);
     if (curse[pl]) frameR(ax1 - 3.0f, ay1 - 3.0f, ax2 + 3.0f, ay2 + 3.0f, 2.0f, ((menuT / 10) & 1) ? CA(215, 150, 255, 0x90) : CA(150, 70, 230, 0x90));   /* MALDICAO */
 
-    /* nome (grande, branco) e grupo (menor) */
-    hudText(c0, y1 + 3.0f, 0.38f, act ? COL(255,255,255) : COL(190,198,214), nm, c1 - c0 - 34.0f);
+    /* nome ao lado do retrato */
+    nw = tw(0.36f, nm); if (nw > 108.0f) nw = 108.0f;
+    nx = pl == 0 ? c0 : c1 - nw;
+    hudText(nx, y1 + 3.0f, 0.36f, act ? COL(255,255,255) : COL(190,198,214), nm, 108.0f);
     if (gmode == GM_BR) {
         const u8 *bc = BC0[BRC[colSel[pl]]];
-        discN(c1 - 3.0f, y1 + 8.0f, 3.2f, shade(bc, 0.55f, 0), 10);
-        discN(c1 - 3.0f, y1 + 8.0f, 2.6f, shade(bc, 1.0f, 0), 10);
+        float dx = pl == 0 ? nx + nw + 7.0f : nx - 7.0f;
+        discN(dx, y1 + 8.0f, 3.2f, shade(bc, 1.0f, 0), 10);
     }
-    hudText(c0, y1 + 20.0f, 0.24f, act ? COL(235,240,250) : COL(140,150,170), gn, 56.0f);
     if (pl == 0 && shEq[SC_TITULO] > 0 && !(act && turnSecs())) {                /* LOJA: titulo do jogador */
         const char *tt = SH_IT[SC_TITULO][shEq[SC_TITULO]].name;
-        float room = 70.0f, w = tw(0.22f, tt);
+        float room = 60.0f, w = tw(0.2f, tt);
         if (w > room) w = room;
-        hudText(c1 - w, y1 + 5.0f, 0.22f, COL(255,215,70), tt, room);
+        hudText(c1 - w, y1 + 5.0f, 0.2f, COL(255,215,70), tt, room);
     }
 
     if (act && turnSecs() && (mode == 1 || tourney || lgOn) && !isBot() && turnT >= 0 && state != S_ROLL && state != S_STRIKE) {
@@ -7579,7 +7581,7 @@ static void drawPlayerPanel(int pl)
         if (fr < 0) fr = 0;
         if (fr > 1) fr = 1;
         sprintf(tb, "%dS", sec);
-        text(c1 - tw(0.32f, tb), y1 + 4, 0.32f, tcol, tb);
+        text(pl == 0 ? c1 - tw(0.32f, tb) : c0, y1 + 4, 0.32f, tcol, tb);
         rect(x1 + 5, y2 - 3, x2 - 5, y2 - 1, CA(40, 44, 56, 0x90));
         rect(x1 + 5, y2 - 3, x1 + 5 + (x2 - x1 - 10) * fr, y2 - 1, sec <= 5 ? COL(255,90,80) : (fr < 0.5f ? COL(255,200,60) : COL(110,230,130)));
     } else {                                                                      /* barra verde: progresso do grupo (bolas ja encacapadas) */
@@ -7608,12 +7610,9 @@ static void drawPlayerPanel(int pl)
     }
 
     /* bolas: fileira de bolinhas lisas e brilhantes */
-    if (grp[pl] < 0) {                                   /* mesa aberta: casinhas vazias */
-        for (k = 0; k < slots - 1; k++) {
-            float bx = bx0 + k * sp;
-            discN(bx, by, rb, CA(14, 22, 44, 0x90), 12);
-            ring(bx, by, rb, CA(70, 86, 120, 0x70));
-        }
+    if (grp[pl] < 0) {                                   /* mesa aberta */
+        float w = tw(0.26f, gn); if (w > 110.0f) w = 110.0f;
+        hudText(pl == 0 ? c0 : c1 - w, y1 + 20.0f, 0.26f, COL(170,184,214), gn, 110.0f);
         return;
     }
     for (k = 0; k < slots - (gmode == GM_BR || gmode == GM_PARIMPAR ? 0 : 1); k++) {
